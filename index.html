@@ -1,0 +1,2132 @@
+<!DOCTYPE html>
+<html lang="tr" dir="ltr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0b101b" />
+  <title>Mike's Life — Basilikum (v1.6.1 3D Edition)</title>
+  <style>
+    :root {
+      --bg: #070a11;
+      --panel: rgba(12, 17, 29, 0.88);
+      --border: rgba(226, 232, 240, 0.16);
+      --text: #f8fafc;
+      --muted: #cbd5e1;
+      --accent: #e5a93c;
+      --accent-2: #d97706;
+      --cyan: #38bdf8;
+      --rose: #f43f5e;
+      --emerald: #10b981;
+      --violet: #a78bfa;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; }
+    html, body {
+      margin: 0; padding: 0; width: 100%; height: 100%;
+      background: var(--bg); color: var(--text);
+      font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      overflow: hidden;
+    }
+    .hidden { display: none !important; }
+    .stage-wrap {
+      width: 100vw; height: 100vh; display: flex; align-items: center; justify-content: center;
+      background: radial-gradient(circle at 50% 30%, #162033 0%, #070a11 76%);
+    }
+    .aspect-16-9 {
+      position: relative; width: min(100vw, 177.78vh); height: min(100vh, 56.25vw);
+      background: #0a0f1a; overflow: hidden; border-radius: 14px;
+      box-shadow: 0 28px 90px rgba(0,0,0,0.85), 0 0 0 1px rgba(255,255,255,0.08);
+    }
+    @media (max-aspect-ratio: 16/9) { .aspect-16-9 { border-radius: 0; } }
+    #gameCanvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: crosshair; }
+
+    .surface { background: var(--panel); backdrop-filter: blur(10px); border: 1px solid var(--border); }
+    .btn {
+      border: 1px solid var(--border); border-radius: 10px; color: var(--text);
+      font-weight: 700; cursor: pointer; transition: transform .1s ease, border-color .15s ease, background .15s ease;
+    }
+    .btn:hover { border-color: rgba(229, 169, 60, 0.78); }
+    .btn:active { transform: scale(0.97); }
+    .btn-primary {
+      background: linear-gradient(180deg, #f3c261, var(--accent-2)); color: #0b0f17; font-weight: 800;
+      border-color: transparent;
+    }
+    .btn-ghost { background: rgba(12, 18, 30, 0.74); }
+    .btn-danger { background: rgba(190, 24, 93, 0.88); border-color: rgba(251, 113, 133, 0.45); }
+
+    .hud-layer { position: absolute; inset: 0; z-index: 20; pointer-events: none; padding: 2%; display: flex; flex-direction: column; justify-content: space-between; }
+    .pointer-auto { pointer-events: auto; }
+    .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    .between { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+    .col { display: flex; flex-direction: column; gap: 6px; }
+
+    .menu-stack { display: flex; flex-direction: column; gap: 10px; width: min(320px, 82vw); margin-top: 14px; }
+    .menu-btn {
+      display: flex; align-items: center; gap: 14px; padding: 13px 18px; border-radius: 10px;
+      background: rgba(15, 23, 42, 0.68); border: 1px solid rgba(254, 243, 199, 0.25);
+      color: #f8fafc; font-size: 14px; font-weight: 800; letter-spacing: 0.08em; text-align: left;
+      cursor: pointer; backdrop-filter: blur(8px); transition: transform .1s ease, border-color .15s ease, background .15s ease;
+    }
+    .menu-btn:hover, .menu-btn.is-active {
+      border-color: rgba(243, 194, 97, 0.92);
+      background: linear-gradient(90deg, rgba(217, 119, 6, 0.34), rgba(15, 23, 42, 0.78));
+      transform: translateX(4px);
+    }
+    .menu-hero-title {
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: clamp(32px, 4.8vw, 54px);
+      line-height: 1.02; margin: 4px 0 0; font-weight: 900; letter-spacing: 0.03em;
+      color: #fef3c7; text-shadow: 0 3px 0 #78350f, 0 10px 26px rgba(0,0,0,0.72);
+    }
+    .menu-crest {
+      display: inline-flex; align-items: center; gap: 10px; padding: 6px 14px; border-radius: 999px;
+      background: rgba(10, 15, 25, 0.78); border: 1px solid rgba(229, 169, 60, 0.55);
+    }
+    .key-badge {
+      padding: 4px 9px; border-radius: 6px; background: rgba(15, 23, 42, 0.85);
+      border: 1px solid rgba(226, 232, 240, 0.35); font-size: 11px; font-weight: 800; color: #f8fafc;
+    }
+
+    .stat-card { width: min(44vw, 286px); padding: 10px 12px; border-radius: 14px; }
+    .veh-card { padding: 8px 12px; border-radius: 12px; font-size: 12px; min-width: 215px; }
+    .bar-bg { height: 6px; border-radius: 999px; background: rgba(255,255,255,0.11); overflow: hidden; }
+    .bar-hp { height: 100%; background: linear-gradient(90deg, #e11d48, #fb7185); transition: width .14s; }
+    .bar-hg { height: 100%; background: linear-gradient(90deg, #d97706, #fbbf24); transition: width .14s; }
+    .bar-en { height: 100%; background: linear-gradient(90deg, #0284c7, #38bdf8); transition: width .14s; }
+    .bar-vh { height: 100%; background: linear-gradient(90deg, #10b981, #6ee7b7); transition: width .14s; }
+
+    .pill { padding: 6px 13px; border-radius: 999px; font-size: 12px; font-weight: 700; display: inline-flex; align-items: center; gap: 7px; }
+    .toast { padding: 8px 15px; border-radius: 10px; font-size: 12.5px; font-weight: 700; color: #fde68a; border-color: rgba(229, 169, 60, 0.55); }
+    .prompt { padding: 7px 14px; border-radius: 999px; font-size: 12.5px; font-weight: 800; border-color: rgba(56, 189, 248, 0.6); }
+    .keycap { background: var(--cyan); color: #06101a; padding: 2px 7px; border-radius: 5px; font-weight: 900; }
+
+    .joy-base {
+      position: relative; width: clamp(86px, 11vw, 122px); height: clamp(86px, 11vw, 122px);
+      border-radius: 999px; background: rgba(12, 17, 29, 0.55); border: 1.5px solid rgba(255,255,255,0.2); touch-action: none;
+    }
+    .joy-knob {
+      position: absolute; left: 50%; top: 50%; width: 42%; height: 42%; margin: -21% 0 0 -21%;
+      border-radius: 999px; background: radial-gradient(circle at 35% 35%, #fde68a, var(--accent) 72%, #92400e);
+      box-shadow: 0 4px 14px rgba(0,0,0,0.45); pointer-events: none;
+    }
+    .pad-btn { width: 46px; height: 46px; border-radius: 12px; font-size: 16px; display: grid; place-items: center; }
+
+    .overlay { position: absolute; inset: 0; z-index: 35; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(4, 7, 14, 0.78); backdrop-filter: blur(6px); }
+    .modal { width: min(760px, 100%); max-height: 88%; overflow-y: auto; border-radius: 18px; padding: 20px; display: flex; flex-direction: column; gap: 14px; }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(215px, 1fr)); gap: 10px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+    .card { padding: 12px 14px; border-radius: 12px; background: rgba(255,255,255,0.035); border: 1px solid rgba(255,255,255,0.09); }
+    .ticker-wrap { overflow: hidden; background: rgba(153, 27, 27, 0.9); border: 1px solid rgba(254, 202, 202, 0.35); border-radius: 8px; padding: 6px 10px; }
+    .ticker-txt { display: inline-block; white-space: nowrap; font-weight: 800; font-size: 12px; animation: ticker 16s linear infinite; }
+    @keyframes ticker { 0% { transform: translateX(100%); } 100% { transform: translateX(-100%); } }
+    input[type="range"] { width: 100%; accent-color: var(--accent); }
+    select, textarea { width: 100%; background: #0c1322; color: var(--text); border: 1px solid var(--border); border-radius: 9px; padding: 8px 10px; font-size: 13px; }
+    .mg-track { position: relative; height: 28px; border-radius: 999px; background: rgba(255,255,255,0.1); overflow: hidden; border: 1px solid var(--border); }
+    .mg-zone { position: absolute; top: 0; bottom: 0; left: 42%; width: 18%; background: rgba(16, 185, 129, 0.42); border-left: 2px solid #6ee7b7; border-right: 2px solid #6ee7b7; }
+    .mg-cursor { position: absolute; top: 0; bottom: 0; width: 8px; background: #fef08a; box-shadow: 0 0 10px rgba(254,240,138,0.8); }
+    .damage-flash { position: absolute; inset: 0; z-index: 19; pointer-events: none; background: radial-gradient(circle, transparent 45%, rgba(244,63,94,0.42) 100%); opacity: 0; transition: opacity .12s ease; }
+    .order-chip { padding: 8px 12px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.14); background: rgba(15,23,42,0.85); font-weight: 800; cursor: pointer; }
+  </style>
+</head>
+<body>
+  <div class="stage-wrap">
+    <div id="gameStage" class="aspect-16-9">
+      <canvas id="gameCanvas"></canvas>
+      <div id="damageFlash" class="damage-flash"></div>
+
+      <div id="fallbackOverlay" class="hidden overlay" style="z-index:50;">
+        <div class="surface modal" style="max-width:460px;text-align:center;">
+          <h3 style="margin:0;color:var(--accent);" data-i18n="fallbackTitle"></h3>
+          <p id="fallbackDesc" style="margin:0;color:var(--muted);font-size:13.5px;"></p>
+          <div class="row" style="justify-content:center;">
+            <button id="btnRetry3D" class="btn btn-primary" style="padding:9px 18px;" data-i18n="retry"></button>
+          </div>
+        </div>
+      </div>
+
+      <div id="mainMenu" class="hud-layer pointer-auto" style="z-index:30;background:radial-gradient(circle at 68% 50%, rgba(229,169,60,0.14), rgba(5,10,18,0.78) 68%);">
+        <div class="between">
+          <div class="menu-crest">
+            <svg width="18" height="22" viewBox="0 0 44 56" fill="none" aria-hidden="true">
+              <path d="M9 4H33L24 31H17L23 12H15L11 28H5L9 4Z" fill="#f8fafc"/>
+              <path d="M21 26H39L35 33H24L22 39H36L31 52H14L18 45H27L29 40H16L21 26Z" fill="#e5a93c"/>
+            </svg>
+            <span style="font-size:11px;font-weight:900;letter-spacing:.16em;color:#fef3c7;">BASILIKUM • 3D v1.6.1</span>
+          </div>
+          <div class="row">
+            <button id="btnModeToggle" class="btn btn-ghost" style="padding:8px 12px;font-size:12px;">STORY MODE</button>
+            <button id="btnDailyBonus" class="btn btn-ghost" style="padding:8px 12px;font-size:12px;">🎁 <span data-i18n="daily"></span></button>
+            <button id="btnMute" class="btn btn-ghost" style="padding:8px 12px;font-size:12px;">🔊</button>
+          </div>
+        </div>
+
+        <div style="margin:auto 0;max-width:440px;">
+          <div style="font-size:11px;letter-spacing:.22em;color:#fde68a;font-weight:800;" data-i18n="subtitle"></div>
+          <h1 class="menu-hero-title">MIKE’S LIFE:<br><span style="color:var(--accent);">BASILIKUM 3D</span></h1>
+          <div style="height:2px;width:240px;margin-top:8px;background:linear-gradient(90deg,var(--accent),transparent);"></div>
+
+          <div class="menu-stack">
+            <button id="btnContinue" class="menu-btn is-active"><span>▶</span><span data-i18n="continueGame"></span></button>
+            <button id="btnSaveMenu" class="menu-btn"><span>💾</span><span data-i18n="saveGame"></span></button>
+            <button id="btnOpenSys" class="menu-btn"><span>⚙</span><span data-i18n="settings"></span></button>
+            <button id="btnNewStory" class="menu-btn" style="padding:10px 18px;font-size:12.5px;opacity:.92;"><span>✦</span><span data-i18n="newGame"></span></button>
+          </div>
+        </div>
+
+        <div class="between" style="font-size:12px;color:var(--muted);">
+          <div id="autosaveLabel" class="surface pill">v1.6.1 3D • Autosave Ready</div>
+          <div class="row"><span class="key-badge">ENTER</span><span style="font-size:11px;font-weight:800;letter-spacing:.12em;color:#e2e8f0;" data-i18n="selectHint"></span></div>
+        </div>
+      </div>
+
+      <div id="introOverlay" class="hidden hud-layer" style="z-index:40;">
+        <div class="between">
+          <div class="row">
+            <div class="surface pill" style="color:#fef3c7;gap:6px;"><span>MS 3D</span></div>
+            <div id="introSceneLabel" class="surface pill" style="color:var(--accent);">SCENE 1 / 4</div>
+          </div>
+          <button id="btnSkipIntro" class="btn btn-ghost pointer-auto" style="padding:7px 14px;font-size:12px;" data-i18n="skipIntro"></button>
+        </div>
+        <div class="col" style="max-width:660px;margin:0 auto;text-align:center;gap:10px;">
+          <div id="introTicker" class="hidden ticker-wrap"><div class="ticker-txt" data-i18n="newsTicker"></div></div>
+          <div class="surface card">
+            <div id="introCap" style="font-size:clamp(16px,2.3vw,23px);font-weight:800;"></div>
+            <div id="introSub" style="font-size:13px;color:var(--accent);margin-top:4px;"></div>
+          </div>
+        </div>
+        <div class="bar-bg"><div id="introBar" style="height:100%;width:0;background:linear-gradient(90deg,var(--accent),var(--cyan));"></div></div>
+      </div>
+
+      <div id="hudOverlay" class="hidden hud-layer">
+        <div class="between">
+          <div class="col" style="gap:8px;">
+            <div class="surface stat-card col pointer-auto">
+              <div class="between" style="font-size:11px;font-weight:700;"><span style="color:var(--rose);" data-i18n="health"></span><span id="hudHp">100</span></div>
+              <div class="bar-bg"><div id="barHp" class="bar-hp" style="width:100%;"></div></div>
+              <div class="between" style="font-size:11px;font-weight:700;"><span style="color:var(--accent);" data-i18n="hunger"></span><span id="hudHunger">85</span></div>
+              <div class="bar-bg"><div id="barHunger" class="bar-hg" style="width:85%;"></div></div>
+              <div class="between" style="font-size:11px;font-weight:700;"><span style="color:var(--cyan);" data-i18n="energy"></span><span id="hudEnergy">100</span></div>
+              <div class="bar-bg"><div id="barEnergy" class="bar-en" style="width:100%;"></div></div>
+              <div class="between" style="padding-top:4px;border-top:1px solid rgba(255,255,255,0.09);font-size:12px;font-weight:800;">
+                <span style="color:var(--emerald);">🪙 <span id="hudMoney">200</span></span>
+                <span id="hudStatusBadge" style="color:var(--accent);font-size:10px;">FREE</span>
+                <span id="hudCombo" style="color:var(--violet);"></span>
+                <span id="hudStars" style="color:var(--accent);">☆☆☆☆☆</span>
+              </div>
+              <div id="hudContractLine" class="hidden" style="font-size:11px;color:#7dd3fc;font-weight:700;border-top:1px solid rgba(255,255,255,0.06);padding-top:4px;"></div>
+              <div id="hudLiveEventLine" class="hidden" style="font-size:11px;color:#fde68a;font-weight:800;border-top:1px solid rgba(255,255,255,0.06);padding-top:4px;"></div>
+            </div>
+            <div id="vehHud" class="hidden surface veh-card col">
+              <div class="between" style="font-weight:800;"><span id="vehName">🚗 Sports Coupe</span><span id="vehSpeed" style="color:var(--cyan);">0 km/h</span></div>
+              <div class="bar-bg"><div id="barVehHp" class="bar-vh" style="width:100%;"></div></div>
+            </div>
+          </div>
+
+          <div class="col" style="align-items:center;">
+            <div class="surface pill">
+              <span id="hudDistrict" style="color:var(--cyan);">BASILIKUM</span>
+              <span style="opacity:.35;">|</span>
+              <span id="hudClock" style="color:var(--accent);">08:00</span>
+              <span id="hudWeather">☀️</span>
+              <span id="gpsArrow" style="color:var(--emerald);font-weight:900;">➤</span>
+              <span id="hudGps" style="color:var(--emerald);">GPS: --m</span>
+            </div>
+            <div id="hudEvent" class="surface pill" style="font-size:11px;color:#e2e8f0;"></div>
+          </div>
+
+          <div class="row pointer-auto">
+            <div class="col">
+              <button id="btnMap" class="btn btn-ghost pad-btn" title="Harita (M)">🗺️</button>
+              <button id="btnQuests" class="btn btn-ghost pad-btn" title="Görevler & Olaylar (J)">📜</button>
+              <button id="btnWheel" class="btn btn-ghost pad-btn" title="Çark (Q)">🎡</button>
+              <button id="btnCam" class="btn btn-ghost pad-btn" title="Kamera (V)">🎥</button>
+              <button id="btnPause" class="btn btn-ghost pad-btn" title="Menü (Esc)">⏸️</button>
+            </div>
+            <div class="surface" style="padding:4px;border-radius:14px;position:relative;">
+              <canvas id="minimapCanvas" width="124" height="124" style="border-radius:10px;display:block;"></canvas>
+              <div id="hudCareerTag" style="position:absolute;bottom:8px;right:10px;font-size:9px;font-weight:900;color:var(--accent);">FREE</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="col" style="align-items:center;gap:8px;">
+          <div id="toastBox" class="hidden surface toast"></div>
+          <div id="interactBox" class="hidden surface prompt"><span class="keycap">E</span><span id="interactLabel"></span></div>
+        </div>
+
+        <div class="between" style="align-items:flex-end;width:100%;">
+          <div id="leftJoy" class="joy-base pointer-auto"><div id="leftKnob" class="joy-knob"></div></div>
+          <div class="row pointer-auto" style="align-items:flex-end;">
+            <div class="col">
+              <div class="row">
+                <button id="touchVeh" class="btn btn-ghost pad-btn" title="Araç (F)">🚗</button>
+                <button id="touchAct" class="btn btn-primary pad-btn" style="font-size:11px;" title="Etkileşim (E)">ACT</button>
+              </div>
+              <div class="row" style="justify-content:flex-end;">
+                <button id="touchAtk" class="btn btn-danger pad-btn" title="Saldırı (Space / Sol Tık)">💥</button>
+                <button id="touchSys" class="btn btn-ghost pad-btn" title="Kariyer">💼</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div id="wastedOverlay" class="hidden overlay" style="background:rgba(69,10,10,0.84);">
+        <div class="surface modal" style="max-width:460px;text-align:center;border-color:rgba(251,113,133,0.5);">
+          <div style="font-size:12px;letter-spacing:.26em;color:#fda4af;font-weight:900;">BASILIKUM HOSPITAL</div>
+          <h2 style="margin:0;font-size:36px;color:#fb7185;letter-spacing:.08em;">WASTED</h2>
+          <p id="wastedDesc" style="margin:0;color:#e2e8f0;font-size:14px;"></p>
+          <div class="row" style="justify-content:center;">
+            <button id="btnRespawn" class="btn btn-primary" style="padding:10px 20px;">🏥 <span data-i18n="respawn"></span></button>
+            <button id="btnWastedMenu" class="btn btn-ghost" style="padding:10px 16px;" data-i18n="mainMenu"></button>
+          </div>
+        </div>
+      </div>
+
+      <div id="wheelOverlay" class="hidden overlay">
+        <div class="surface modal" style="max-width:460px;text-align:center;">
+          <div class="between"><h3 style="margin:0;color:var(--accent);" data-i18n="radialTitle"></h3><button class="btn btn-ghost close-modal" style="padding:6px 12px;">✕</button></div>
+          <div class="grid-3">
+            <button data-equip="fists" class="btn btn-ghost card wheel-opt">✊<br><small data-i18n="wFists"></small></button>
+            <button data-equip="bat" class="btn btn-ghost card wheel-opt">🏏<br><small data-i18n="wBat"></small></button>
+            <button data-equip="pistol" class="btn btn-ghost card wheel-opt">🔫<br><small data-i18n="wPistol"></small></button>
+            <button data-equip="food" class="btn btn-ghost card wheel-opt">🍔<br><small data-i18n="wFood"></small></button>
+            <button data-equip="drink" class="btn btn-ghost card wheel-opt">🍸<br><small data-i18n="wDrink"></small></button>
+            <button data-equip="clown" class="btn btn-ghost card wheel-opt">🤡<br><small data-i18n="wClown"></small></button>
+          </div>
+          <div style="font-size:11px;color:var(--muted);text-align:left;font-weight:800;letter-spacing:.08em;" data-i18n="outfits"></div>
+          <div class="grid-3">
+            <button data-outfit="resort" class="btn btn-ghost card outfit-opt">🌴<br><small data-i18n="oResort"></small></button>
+            <button data-outfit="bomber" class="btn btn-ghost card outfit-opt">🧥<br><small data-i18n="oBomber"></small></button>
+            <button data-outfit="clown" class="btn btn-ghost card outfit-opt">🎪<br><small data-i18n="oClown"></small></button>
+          </div>
+        </div>
+      </div>
+
+      <div id="mgOverlay" class="hidden overlay">
+        <div class="surface modal" style="max-width:480px;text-align:center;">
+          <div style="font-size:11px;letter-spacing:.2em;color:var(--accent);font-weight:800;">SKILL CHECK</div>
+          <h3 id="mgTitle" style="margin:0;">ZER BAR</h3>
+          <p id="mgDesc" style="margin:0;font-size:13px;color:var(--muted);" data-i18n="mgHint"></p>
+          <div id="mgBarWrap" class="mg-track"><div class="mg-zone"></div><div id="mgCursor" class="mg-cursor" style="left:0;"></div></div>
+          <div id="mgOrderWrap" class="hidden col" style="gap:10px;">
+            <div id="mgOrderTarget" style="font-size:14px;font-weight:800;color:var(--accent);"></div>
+            <div id="mgOrderButtons" class="row" style="justify-content:center;"></div>
+          </div>
+          <div class="row" style="justify-content:center;">
+            <button id="mgStop" class="btn btn-primary" style="padding:10px 22px;" data-i18n="stop"></button>
+            <button id="mgCancel" class="btn btn-ghost" style="padding:10px 16px;" data-i18n="cancel"></button>
+          </div>
+        </div>
+      </div>
+
+      <div id="mapOverlay" class="hidden overlay">
+        <div class="surface modal" style="max-width:920px;">
+          <div class="between">
+            <div><h3 style="margin:0;color:var(--accent);" data-i18n="cityMap"></h3><small style="color:var(--muted);" data-i18n="mapHint"></small></div>
+            <button class="btn btn-ghost close-modal" style="padding:7px 13px;">✕</button>
+          </div>
+          <div class="grid-2" style="grid-template-columns:2fr 1fr;">
+            <div class="card" style="padding:6px;"><canvas id="fullMapCanvas" width="640" height="400" style="width:100%;border-radius:10px;cursor:crosshair;"></canvas></div>
+            <div class="col">
+              <div id="districtList" class="col" style="max-height:310px;overflow-y:auto;"></div>
+              <div class="row">
+                <button data-travel="airport" class="btn btn-ghost" style="flex:1;padding:9px;font-size:12px;">✈️ Airport</button>
+                <button data-travel="pier" class="btn btn-ghost" style="flex:1;padding:9px;font-size:12px;">🎡 Pier</button>
+                <button data-travel="seaport" class="btn btn-ghost" style="flex:1;padding:9px;font-size:12px;">🚢 Seaport</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div id="actionOverlay" class="hidden overlay">
+        <div class="surface modal" style="max-width:580px;">
+          <div class="between">
+            <div><div id="actKicker" style="font-size:11px;color:var(--accent);font-weight:800;">DISTRICT</div><h3 id="actTitle" style="margin:2px 0 0;"></h3></div>
+            <button class="btn btn-ghost close-modal" style="padding:6px 12px;">✕</button>
+          </div>
+          <p id="actDesc" style="margin:0;font-size:13px;color:#cbd5e1;line-height:1.5;"></p>
+          <div id="actList" class="grid-2"></div>
+        </div>
+      </div>
+
+      <div id="sysOverlay" class="hidden overlay">
+        <div class="surface modal">
+          <div class="between" style="border-bottom:1px solid var(--border);padding-bottom:10px;">
+            <div class="row">
+              <button data-tab="save" class="btn btn-primary sys-tab" style="padding:8px 14px;font-size:12px;" data-i18n="tabSave"></button>
+              <button data-tab="careers" class="btn btn-ghost sys-tab" style="padding:8px 14px;font-size:12px;" data-i18n="tabCareers"></button>
+              <button data-tab="upgrades" class="btn btn-ghost sys-tab" style="padding:8px 14px;font-size:12px;" data-i18n="tabUpgrades"></button>
+              <button data-tab="settings" class="btn btn-ghost sys-tab" style="padding:8px 14px;font-size:12px;" data-i18n="settings"></button>
+            </div>
+            <button class="btn btn-ghost close-modal" style="padding:6px 12px;">✕</button>
+          </div>
+
+          <div id="tab-save" class="col">
+            <div id="saveSlots" class="col"></div>
+            <div class="card col">
+              <div style="font-size:12px;font-weight:800;color:var(--cyan);" data-i18n="backupTitle"></div>
+              <textarea id="backupBox" rows="2"></textarea>
+              <div class="row">
+                <button id="btnExportSave" class="btn btn-ghost" style="padding:8px 12px;font-size:12px;" data-i18n="exportJson"></button>
+                <button id="btnImportSave" class="btn btn-primary" style="padding:8px 12px;font-size:12px;" data-i18n="importJson"></button>
+              </div>
+            </div>
+          </div>
+
+          <div id="tab-careers" class="hidden col"><div id="careerCards" class="col"></div></div>
+          <div id="tab-upgrades" class="hidden col"><div id="upgradeCards" class="grid-2"></div></div>
+
+          <div id="tab-settings" class="hidden col">
+            <div class="grid-2">
+              <div><label style="font-size:12px;color:var(--accent);font-weight:700;" data-i18n="langLabel"></label><select id="langSel">
+                <option value="tr">Türkçe</option><option value="en">English</option><option value="de">Deutsch</option>
+                <option value="es">Español</option><option value="fr">Français</option><option value="it">Italiano</option>
+              </select></div>
+              <div><label style="font-size:12px;color:var(--cyan);font-weight:700;" data-i18n="resLabel"></label><select id="resSel">
+                <option value="720p">720p</option><option value="1080p">1080p</option><option value="2K">2K</option>
+              </select></div>
+            </div>
+            <div class="card grid-3">
+              <div><small>Textures <span id="vTex">85%</span></small><input id="sTex" type="range" min="30" max="100" value="85"></div>
+              <div><small>Shadows <span id="vShd">75%</span></small><input id="sShd" type="range" min="0" max="100" value="75"></div>
+              <div><small>Reflections <span id="vRef">80%</span></small><input id="sRef" type="range" min="0" max="100" value="80"></div>
+            </div>
+            <div class="card grid-2">
+              <div><small>Master <span id="vAudMaster">80%</span></small><input data-aud="master" class="aud" type="range" min="0" max="100" value="80"></div>
+              <div><small>Music <span id="vAudMusic">55%</span></small><input data-aud="music" class="aud" type="range" min="0" max="100" value="55"></div>
+              <div><small>SFX <span id="vAudSfx">80%</span></small><input data-aud="sfx" class="aud" type="range" min="0" max="100" value="80"></div>
+              <div><small>Ambient <span id="vAudAmbient">55%</span></small><input data-aud="ambient" class="aud" type="range" min="0" max="100" value="55"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div id="endingOverlay" class="hidden overlay">
+        <div class="surface modal" style="max-width:520px;text-align:center;">
+          <div id="endBadge" style="font-size:12px;letter-spacing:.22em;color:var(--accent);font-weight:800;">ENDING</div>
+          <h2 id="endTitle" style="margin:0;font-size:26px;"></h2>
+          <p id="endDesc" style="margin:0;color:#cbd5e1;font-size:14px;"></p>
+          <div id="endStats" style="color:var(--cyan);font-weight:800;font-size:13px;"></div>
+          <div class="row" style="justify-content:center;">
+            <button id="btnFreeRoam" class="btn btn-primary" style="padding:10px 18px;" data-i18n="freeRoam"></button>
+            <button id="btnEndMenu" class="btn btn-ghost" style="padding:10px 18px;" data-i18n="mainMenu"></button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://unpkg.com/three@0.160.0/build/three.min.js"></script>
+  <script>
+    (() => {
+      'use strict';
+
+      const SAVE_SCHEMA = 8;
+      const STORAGE_PREFIX = 'mikes_life_3d_v8_';
+      const MAX_IMPORT_CHARS = 65536;
+      const WORLD = { w: 2880, h: 2160 };
+      const ROAD = 360;
+      const GRID = 360;
+      const SCALE = 0.06;
+      const WATER_RECT = { x: 2160, y: 1440, w: 720, h: 720 };
+      const PIER_HUB = { x: 2430, y: 1710 };
+      const PIER_BOARDS = [
+        { x: 2140, y: 1550, w: 500, h: 120 },
+        { x: 2340, y: 1550, w: 150, h: 320 }
+      ];
+
+      const BASE_I18N = {
+        en: {
+          subtitle: "CAPITAL OF MUZISTAN • 3D v1.6.1",
+          continueGame: "CONTINUE", saveGame: "SAVE GAME", settings: "SETTINGS", newGame: "NEW STORY",
+          skipIntro: "Skip ⏭", newsTicker: "BULLETIN: LICENSE REVOKED • 200 MUZTOKEN IN BASILIKUM •",
+          health: "HEALTH", hunger: "HUNGER", energy: "ENERGY",
+          radialTitle: "Action, Outfit & Weapon Wheel", cityMap: "BASILIKUM MAP",
+          daily: "Daily", selectHint: "- SELECT", respawn: "Wake at Hospital", mainMenu: "Main Menu",
+          outfits: "MIKE OUTFITS", wFists: "Fists", wBat: "Bat", wPistol: "Pistol",
+          wFood: "Snack (-20)", wDrink: "Cocktail (-25)", wClown: "Clown",
+          oResort: "Resort", oBomber: "Bomber", oClown: "Clown",
+          mgHint: "Hit STOP inside the gold zone (Esc to cancel).", stop: "STOP", cancel: "Cancel",
+          mapHint: "Click the map to set GPS target", tabSave: "Save", tabCareers: "Careers", tabUpgrades: "Upgrades",
+          backupTitle: "JSON Backup / Restore (Max 64KB)", exportJson: "Export", importJson: "Import",
+          langLabel: "Language", resLabel: "Resolution", freeRoam: "Continue Free Roam",
+          fallbackTitle: "3D Engine Unavailable", retry: "Retry",
+          fallbackMsg: "Three.js or WebGL context is unavailable. Check connection and retry."
+        },
+        tr: {
+          subtitle: "MUZİSTAN BAŞKENTİ • 3D v1.6.1",
+          continueGame: "DEVAM ET", saveGame: "OYUNU KAYDET", settings: "AYARLAR", newGame: "YENİ HİKÂYE",
+          skipIntro: "Atla ⏭", newsTicker: "BÜLTEN: LİSANS İPTAL • 200 MUZTOKEN İLE BASILIKUM'DA •",
+          health: "SAĞLIK", hunger: "AÇLIK", energy: "ENERJİ",
+          radialTitle: "Eylem, Kostüm & Silah Çarkı", cityMap: "BASILIKUM HARİTASI",
+          daily: "Günlük", selectHint: "- SEÇ", respawn: "Hastanede Uyan", mainMenu: "Ana Menü",
+          outfits: "MIKE KOSTÜMLERİ", wFists: "Yumruk", wBat: "Sopa", wPistol: "Tabanca",
+          wFood: "Atıştırmalık (-20)", wDrink: "Kokteyl (-25)", wClown: "Palyaço",
+          oResort: "Tropikal", oBomber: "Bomber", oClown: "Palyaço",
+          mgHint: "Altın bölgede DURDUR'a bas (Esc ile iptal).", stop: "DURDUR", cancel: "İptal",
+          mapHint: "Haritaya tıklayarak GPS hedefi seç", tabSave: "Kayıt", tabCareers: "Kariyer", tabUpgrades: "Yükseltme",
+          backupTitle: "JSON Yedek / Geri Yükle (Max 64KB)", exportJson: "Dışa Aktar", importJson: "İçe Aktar",
+          langLabel: "Dil", resLabel: "Çözünürlük", freeRoam: "Free Roam Devam",
+          fallbackTitle: "3D Motoru Yüklenemedi", retry: "Yeniden Dene",
+          fallbackMsg: "Three.js veya WebGL bağlamı hazır değil. Bağlantıyı kontrol edip yeniden deneyin."
+        },
+        de: {
+          subtitle: "HAUPTSTADT VON MUZISTAN • 3D v1.6.1",
+          continueGame: "FORTSETZEN", saveGame: "SPEICHERN", settings: "OPTIONEN", newGame: "NEUE STORY",
+          skipIntro: "Überspringen ⏭", newsTicker: "MELDUNG: LIZENZ ENTZOGEN • 200 MUZTOKEN IN BASILIKUM •",
+          health: "GESUNDHEIT", hunger: "HUNGER", energy: "ENERGIE",
+          radialTitle: "Aktions-, Outfit- & Waffenrad", cityMap: "BASILIKUM KARTE",
+          daily: "Täglich", selectHint: "- WÄHLEN", respawn: "Im Krankenhaus aufwachen", mainMenu: "Hauptmenü",
+          outfits: "MIKE OUTFITS", wFists: "Fäuste", wBat: "Schläger", wPistol: "Pistole",
+          wFood: "Snack (-20)", wDrink: "Cocktail (-25)", wClown: "Clown",
+          oResort: "Resort", oBomber: "Bomber", oClown: "Clown",
+          mgHint: "STOPP in der Goldzone drücken (Esc zum Abbrechen).", stop: "STOPP", cancel: "Abbrechen",
+          mapHint: "Karte klicken für GPS-Ziel", tabSave: "Speichern", tabCareers: "Karrieren", tabUpgrades: "Upgrades",
+          backupTitle: "JSON Backup / Wiederherstellen (Max 64KB)", exportJson: "Export", importJson: "Import",
+          langLabel: "Sprache", resLabel: "Auflösung", freeRoam: "Free Roam fortsetzen",
+          fallbackTitle: "3D-Engine nicht verfügbar", retry: "Erneut versuchen",
+          fallbackMsg: "Three.js oder WebGL steht nicht bereit. Verbindung prüfen und erneut versuchen."
+        },
+        es: {
+          subtitle: "CAPITAL DE MUZISTÁN • 3D v1.6.1",
+          continueGame: "CONTINUAR", saveGame: "GUARDAR", settings: "AJUSTES", newGame: "NUEVA HISTORIA",
+          skipIntro: "Saltar ⏭", newsTicker: "AVISO: LICENCIA REVOCADA • 200 MUZTOKEN EN BASILIKUM •",
+          health: "SALUD", hunger: "HAMBRE", energy: "ENERGÍA",
+          radialTitle: "Rueda de acción, atuendo y armas", cityMap: "MAPA DE BASILIKUM",
+          daily: "Diario", selectHint: "- ELEGIR", respawn: "Despertar en hospital", mainMenu: "Menú principal",
+          outfits: "ATUENDOS DE MIKE", wFists: "Puños", wBat: "Bate", wPistol: "Pistola",
+          wFood: "Snack (-20)", wDrink: "Cóctel (-25)", wClown: "Payaso",
+          oResort: "Resort", oBomber: "Bomber", oClown: "Payaso",
+          mgHint: "Pulsa PARAR en la zona dorada (Esc para cancelar).", stop: "PARAR", cancel: "Cancelar",
+          mapHint: "Haz clic en el mapa para fijar GPS", tabSave: "Guardar", tabCareers: "Carreras", tabUpgrades: "Mejoras",
+          backupTitle: "Respaldo / Restaurar JSON (Máx 64KB)", exportJson: "Exportar", importJson: "Importar",
+          langLabel: "Idioma", resLabel: "Resolución", freeRoam: "Seguir en Free Roam",
+          fallbackTitle: "Motor 3D no disponible", retry: "Reintentar",
+          fallbackMsg: "Three.js o WebGL no está disponible. Revisa la conexión y reintenta."
+        },
+        fr: {
+          subtitle: "CAPITALE DU MUZISTAN • 3D v1.6.1",
+          continueGame: "CONTINUER", saveGame: "SAUVEGARDER", settings: "RÉGLAGES", newGame: "NOUVELLE HISTOIRE",
+          skipIntro: "Passer ⏭", newsTicker: "FLASH : LICENCE RÉVOQUÉE • 200 MUZTOKEN À BASILIKUM •",
+          health: "SANTÉ", hunger: "FAIM", energy: "ÉNERGIE",
+          radialTitle: "Roue d'action, tenues et armes", cityMap: "CARTE DE BASILIKUM",
+          daily: "Quotidien", selectHint: "- CHOISIR", respawn: "Réveil à l'hôpital", mainMenu: "Menu principal",
+          outfits: "TENUES DE MIKE", wFists: "Poings", wBat: "Batte", wPistol: "Pistolet",
+          wFood: "Snack (-20)", wDrink: "Cocktail (-25)", wClown: "Clown",
+          oResort: "Resort", oBomber: "Bomber", oClown: "Clown",
+          mgHint: "Appuyez sur STOP dans la zone dorée (Échap pour annuler).", stop: "STOP", cancel: "Annuler",
+          mapHint: "Cliquez sur la carte pour définir le GPS", tabSave: "Sauvegarde", tabCareers: "Carrières", tabUpgrades: "Améliorations",
+          backupTitle: "Sauvegarde / Restauration JSON (Max 64KB)", exportJson: "Exporter", importJson: "Importer",
+          langLabel: "Langue", resLabel: "Résolution", freeRoam: "Continuer en Free Roam",
+          fallbackTitle: "Moteur 3D indisponible", retry: "Réessayer",
+          fallbackMsg: "Three.js ou WebGL est indisponible. Vérifiez la connexion et réessayez."
+        },
+        it: {
+          subtitle: "CAPITALE DEL MUZISTAN • 3D v1.6.1",
+          continueGame: "CONTINUA", saveGame: "SALVA", settings: "OPZIONI", newGame: "NUOVA STORIA",
+          skipIntro: "Salta ⏭", newsTicker: "NOTIZIA: LICENZA REVOCATA • 200 MUZTOKEN A BASILIKUM •",
+          health: "SALUTE", hunger: "FAME", energy: "ENERGIA",
+          radialTitle: "Ruota azioni, abiti e armi", cityMap: "MAPPA DI BASILIKUM",
+          daily: "Giornaliero", selectHint: "- SELEZIONA", respawn: "Sveglia in ospedale", mainMenu: "Menu principale",
+          outfits: "ABITI DI MIKE", wFists: "Pugni", wBat: "Mazza", wPistol: "Pistola",
+          wFood: "Snack (-20)", wDrink: "Cocktail (-25)", wClown: "Clown",
+          oResort: "Resort", oBomber: "Bomber", oClown: "Clown",
+          mgHint: "Premi STOP nella zona oro (Esc per annullare).", stop: "STOP", cancel: "Annulla",
+          mapHint: "Clicca sulla mappa per il GPS", tabSave: "Salvataggi", tabCareers: "Carriere", tabUpgrades: "Potenziamenti",
+          backupTitle: "Backup / Ripristino JSON (Max 64KB)", exportJson: "Esporta", importJson: "Importa",
+          langLabel: "Lingua", resLabel: "Risoluzione", freeRoam: "Continua in Free Roam",
+          fallbackTitle: "Motore 3D non disponibile", retry: "Riprova",
+          fallbackMsg: "Three.js o WebGL non è disponibile. Controlla la connessione e riprova."
+        }
+      };
+
+      const I18N = Object.fromEntries(
+        Object.entries(BASE_I18N).map(([lang, dict]) => [lang, { ...BASE_I18N.en, ...dict }])
+      );
+
+      const DISTRICTS = [
+        { id: 'prison', name: 'Prison Gate', tag: 'PRISON', x: 360, y: 360, r: 170, color: '#64748b', icon: '⛓️', desc: 'Tahliye kapısı, polis cezası ve başlangıç bölgesi.' },
+        { id: 'bazaar', name: 'Basilikum Bazaar', tag: 'BAZAAR', x: 720, y: 720, r: 180, color: '#d97706', icon: '🍜', desc: 'Sokak yemekleri, enerji ve sağlık yenileme.' },
+        { id: 'clown', name: 'Clown Plaza', tag: 'CLOWN', x: 1440, y: 360, r: 175, color: '#eab308', icon: '🤡', desc: 'Palyaço Meydanı. Ritim şovu ve dürüst kazanç.' },
+        { id: 'shop', name: 'Local Shop', tag: 'SHOP', x: 1080, y: 1080, r: 170, color: '#e11d48', icon: '🏪', desc: 'Yerel Dükkan. Hızlı sipariş ve yüksek Muztoken.' },
+        { id: 'zerbar', name: 'ZER BAR', tag: 'ZER BAR', x: 1800, y: 1080, r: 190, color: '#db2777', icon: '🍸', desc: 'Kokteyl kombo şovu, VIP bahşiş ve karizma.' },
+        { id: 'blackmarket', name: 'Black Market', tag: 'BLACK MKT', x: 720, y: 1440, r: 165, color: '#8b5cf6', icon: '🔫', desc: 'Yeraltı ekipmanları, riskli bahis ve aranma.' },
+        { id: 'apartments', name: 'Neon Apartments', tag: 'APTS', x: 1440, y: 1440, r: 170, color: '#06b6d4', icon: '🏙️', desc: 'Randevular, VIP çatı erişimi ve tam enerji.' },
+        { id: 'airport', name: 'Basilikum Airport', tag: 'AIRPORT', x: 2520, y: 360, r: 185, color: '#38bdf8', icon: '✈️', desc: 'Hızlı uçuş ve liman bağlantısı.' },
+        { id: 'pier', name: 'Basilikum Pier', tag: 'PIER', x: 2430, y: 1710, r: 210, color: '#14b8a6', icon: '🎡', desc: 'Ahşap iskele, korkuluklar, dönme dolap ve tekne yarışı.' },
+        { id: 'seaport', name: 'Muzistan Seaport', tag: 'SEAPORT', x: 2660, y: 1960, r: 180, color: '#0284c7', icon: '🚢', desc: 'Liman rıhtımı ve tekne rotaları.' }
+      ];
+
+      const VEH_TYPES = [
+        { id: 'car', name: 'Sports Coupe', icon: '🚗', speed: 390, color: '#c27824', w: 56, h: 28, water: false },
+        { id: 'moto', name: 'City Moto', icon: '🏍️', speed: 445, color: '#0ea5e9', w: 40, h: 16, water: false },
+        { id: 'bus', name: 'City Bus', icon: '🚌', speed: 270, color: '#15803d', w: 80, h: 32, water: false },
+        { id: 'boat', name: 'Harbor Boat', icon: '🚤', speed: 340, color: '#0369a1', w: 66, h: 26, water: true },
+        { id: 'plane', name: 'Jet Shuttle', icon: '✈️', speed: 550, color: '#be185d', w: 82, h: 34, water: false }
+      ];
+
+      const NPC_BARKS = {
+        wanted: ['Polis peşinde, çabuk sıvış!', 'Hey, sirenler yaklaşıyor!', 'Bana bulaşma Mike!'],
+        clown: ['O kostümle Basilikum’da şov başlıyor!', 'Kırmızı burun hâlâ iş yapıyor!'],
+        vip: ['Vay, VIP kartın parlıyor Mike!', 'Çatı katı tayfası seni konuşuyor.'],
+        pier: ['İskelede rüzgâr sert, tekneye dikkat!', 'Dönme dolap bu gece efsane.'],
+        street: ['Muztoken kokusu alıyorum.', 'ZER BAR bu akşam kalabalık.']
+      };
+
+      const $ = id => document.getElementById(id);
+      const clampNum = (v, min, max, fallback) => {
+        const n = Number(v);
+        return Number.isFinite(n) ? Math.max(min, Math.min(max, n)) : fallback;
+      };
+
+      function readStorage(slot) {
+        try {
+          const raw = localStorage.getItem(STORAGE_PREFIX + slot);
+          if (!raw || raw.length > MAX_IMPORT_CHARS) return null;
+          const parsed = JSON.parse(raw);
+          return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : null;
+        } catch (_) { return null; }
+      }
+      function writeStorage(slot, value) {
+        try { localStorage.setItem(STORAGE_PREFIX + slot, JSON.stringify(value)); return true; }
+        catch (_) { return false; }
+      }
+
+      const AudioSys = (() => {
+        let ctx = null, master = null, muted = false, bgMuted = false, timerId = null, step = 0;
+        const timeouts = new Set();
+        const vols = { master: 0.8, music: 0.55, sfx: 0.8, ambient: 0.55 };
+        const notes = [146.83, 174.61, 196.0, 220.0, 174.61, 130.81];
+        const schedule = (fn, ms) => { const id = setTimeout(() => { timeouts.delete(id); fn(); }, ms); timeouts.add(id); };
+        const updateGain = () => { if (master && ctx) master.gain.setTargetAtTime((muted || bgMuted) ? 0 : vols.master, ctx.currentTime, 0.04); };
+        const tone = (f, d, type, s, ch) => {
+          if (!ctx || !master || muted || bgMuted || ctx.state === 'suspended') return;
+          const now = ctx.currentTime, o = ctx.createOscillator(), g = ctx.createGain();
+          o.type = type; o.frequency.setValueAtTime(f, now);
+          g.gain.setValueAtTime(0.0001, now);
+          g.gain.linearRampToValueAtTime(s * (vols[ch] ?? 0.7), now + 0.015);
+          g.gain.exponentialRampToValueAtTime(0.0001, now + d);
+          o.connect(g); g.connect(master); o.start(now); o.stop(now + d + 0.03);
+        };
+        return {
+          init() {
+            if (ctx) { if (ctx.state === 'suspended') ctx.resume().catch(() => {}); return; }
+            const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+            ctx = new AC(); master = ctx.createGain(); master.connect(ctx.destination); updateGain();
+            if (timerId) clearInterval(timerId);
+            timerId = setInterval(() => {
+              if (!ctx || muted || bgMuted) return;
+              if (vols.music >= 0.03) tone(notes[step % notes.length], 0.42, 'sine', 0.045, 'music');
+              if (vols.ambient >= 0.03 && step % 3 === 0) tone(98, 1.35, 'triangle', 0.03, 'ambient');
+              step++;
+            }, 680);
+          },
+          setVol(k, v) { vols[k] = v; updateGain(); },
+          toggleMute() { muted = !muted; updateGain(); return muted; },
+          setBgMuted(v) { bgMuted = v; updateGain(); },
+          click: () => tone(540, 0.055, 'sine', 0.14, 'sfx'),
+          coin: () => { tone(920, 0.07, 'triangle', 0.18, 'sfx'); schedule(() => tone(1240, 0.11, 'triangle', 0.18, 'sfx'), 65); },
+          hit: () => tone(135, 0.14, 'sawtooth', 0.22, 'sfx'),
+          shot: () => { tone(210, 0.08, 'square', 0.2, 'sfx'); schedule(() => tone(72, 0.11, 'sawtooth', 0.18, 'sfx'), 22); },
+          siren: () => { tone(720, 0.16, 'sine', 0.12, 'ambient'); schedule(() => tone(520, 0.16, 'sine', 0.12, 'ambient'), 175); },
+          blast: () => { tone(85, 0.35, 'sawtooth', 0.28, 'sfx'); schedule(() => tone(48, 0.45, 'triangle', 0.24, 'ambient'), 40); },
+          dispose() {
+            if (timerId) { clearInterval(timerId); timerId = null; }
+            timeouts.forEach(clearTimeout); timeouts.clear();
+            if (ctx) { ctx.close().catch(() => {}); ctx = null; master = null; }
+          }
+        };
+      })();
+
+      const defaultState = () => ({
+        schemaVersion: SAVE_SCHEMA, mode: 'story', lang: 'tr', resolution: '1080p', camMode: 'chase',
+        graphics: { textures: 85, shadows: 75, reflections: 80 },
+        audio: { master: 80, music: 55, sfx: 80, ambient: 55 },
+        upgrades: { engine: 0, armor: 0, stamina: 0 },
+        status: { vipPass: false, luxRide: false, betsWon: 0 },
+        liveEvent: { type: null, label: '', timer: 0, targetDistrict: null, reward: 0 },
+        player: { x: 420, y: 400, angle: 0.4, hp: 100, hunger: 85, energy: 100, money: 200, wanted: 0, weapon: 'fists', outfit: 'resort', romance: 0, girlfriend: null, inVehicle: null, walkPhase: 0 },
+        career: { active: null, clown: 0, shop: 0, zerbar: 0, endingsUnlocked: [] },
+        contracts: { active: null, progress: 0, targetDistrict: null, completed: 0 },
+        daily: { lastClaimDay: '' },
+        quests: { visitedBazaar: false, firstShift: false, firstDate: false, earned500: false },
+        timeMinutes: 8 * 60, weather: 'sun', eventName: 'Açık Gökyüzü',
+        waypoint: { x: 2430, y: 1710, label: 'Basilikum Pier' },
+        timestamp: Date.now()
+      });
+
+      function migrateSave(raw) {
+        const base = defaultState();
+        if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return base;
+        const p = raw.player && typeof raw.player === 'object' ? raw.player : {};
+        const g = raw.graphics && typeof raw.graphics === 'object' ? raw.graphics : {};
+        const a = raw.audio && typeof raw.audio === 'object' ? raw.audio : {};
+        const u = raw.upgrades && typeof raw.upgrades === 'object' ? raw.upgrades : {};
+        const st = raw.status && typeof raw.status === 'object' ? raw.status : {};
+        const c = raw.career && typeof raw.career === 'object' ? raw.career : {};
+        const ct = raw.contracts && typeof raw.contracts === 'object' ? raw.contracts : {};
+        const d = raw.daily && typeof raw.daily === 'object' ? raw.daily : {};
+        const q = raw.quests && typeof raw.quests === 'object' ? raw.quests : {};
+        const validCareer = ['clown', 'shop', 'zerbar'];
+        const endings = Array.isArray(c.endingsUnlocked) ? [...new Set(c.endingsUnlocked.filter(x => validCareer.includes(x)))] : [];
+        const targetDist = typeof ct.targetDistrict === 'string' && DISTRICTS.some(x => x.id === ct.targetDistrict) ? ct.targetDistrict : null;
+        return {
+          ...base,
+          mode: raw.mode === 'freeroam' ? 'freeroam' : 'story',
+          camMode: ['chase', 'high', 'first'].includes(raw.camMode) ? raw.camMode : 'chase',
+          lang: I18N[raw.lang] ? raw.lang : 'tr',
+          resolution: ['720p', '1080p', '2K'].includes(raw.resolution) ? raw.resolution : '1080p',
+          upgrades: {
+            engine: Math.round(clampNum(u.engine, 0, 5, 0)),
+            armor: Math.round(clampNum(u.armor, 0, 5, 0)),
+            stamina: Math.round(clampNum(u.stamina, 0, 5, 0))
+          },
+          status: { vipPass: Boolean(st.vipPass), luxRide: Boolean(st.luxRide), betsWon: Math.round(clampNum(st.betsWon, 0, 9999, 0)) },
+          player: {
+            ...base.player,
+            x: clampNum(p.x, 60, WORLD.w - 60, base.player.x),
+            y: clampNum(p.y, 60, WORLD.h - 60, base.player.y),
+            angle: clampNum(p.angle, -Math.PI * 2, Math.PI * 2, 0.4),
+            hp: clampNum(p.hp, 0, 100, 100),
+            hunger: clampNum(p.hunger, 0, 100, 85),
+            energy: clampNum(p.energy, 0, 100, 100),
+            money: clampNum(p.money, 0, 9999999, 200),
+            wanted: Math.round(clampNum(p.wanted, 0, 5, 0)),
+            weapon: ['fists', 'bat', 'pistol', 'clown'].includes(p.weapon) ? p.weapon : 'fists',
+            outfit: ['resort', 'bomber', 'clown'].includes(p.outfit) ? p.outfit : 'resort',
+            romance: clampNum(p.romance, 0, 100, 0),
+            girlfriend: typeof p.girlfriend === 'string' ? p.girlfriend.slice(0, 40) : null,
+            inVehicle: Number.isInteger(p.inVehicle) && p.inVehicle >= 0 && p.inVehicle < 500 ? p.inVehicle : null
+          },
+          career: {
+            active: validCareer.includes(c.active) ? c.active : null,
+            clown: clampNum(c.clown, 0, 100, 0),
+            shop: clampNum(c.shop, 0, 100, 0),
+            zerbar: clampNum(c.zerbar, 0, 100, 0),
+            endingsUnlocked: endings
+          },
+          contracts: {
+            active: typeof ct.active === 'string' && targetDist ? ct.active.slice(0, 50) : null,
+            progress: Math.round(clampNum(ct.progress, 0, 3, 0)),
+            targetDistrict: targetDist,
+            completed: Math.round(clampNum(ct.completed, 0, 9999, 0))
+          },
+          daily: { lastClaimDay: typeof d.lastClaimDay === 'string' ? d.lastClaimDay.slice(0, 10) : '' },
+          quests: { visitedBazaar: Boolean(q.visitedBazaar), firstShift: Boolean(q.firstShift), firstDate: Boolean(q.firstDate), earned500: Boolean(q.earned500) },
+          graphics: {
+            textures: clampNum(g.textures, 30, 100, base.graphics.textures),
+            shadows: clampNum(g.shadows, 0, 100, base.graphics.shadows),
+            reflections: clampNum(g.reflections, 0, 100, base.graphics.reflections)
+          },
+          audio: {
+            master: clampNum(a.master, 0, 100, base.audio.master),
+            music: clampNum(a.music, 0, 100, base.audio.music),
+            sfx: clampNum(a.sfx, 0, 100, base.audio.sfx),
+            ambient: clampNum(a.ambient, 0, 100, base.audio.ambient)
+          },
+          timeMinutes: clampNum(raw.timeMinutes, 0, 1440, 480),
+          waypoint: raw.waypoint && typeof raw.waypoint === 'object' && Number.isFinite(Number(raw.waypoint.x)) && Number.isFinite(Number(raw.waypoint.y))
+            ? { x: clampNum(raw.waypoint.x, 0, WORLD.w, PIER_HUB.x), y: clampNum(raw.waypoint.y, 0, WORLD.h, PIER_HUB.y), label: String(raw.waypoint.label || 'GPS').slice(0, 40) }
+            : base.waypoint,
+          timestamp: clampNum(raw.timestamp, 0, Date.now() + 86400000, Date.now())
+        };
+      }
+
+      const app = {
+        state: defaultState(),
+        phase: 'menu',
+        introT: 0, lastIntroIdx: -1, lastHudKey: '',
+        shake: 0, hitStop: 0, combo: 0, comboTimer: 0, wantedDecay: 0, atkAnim: 0, smokeAcc: 0,
+        saveQuotaWarned: false, flashTimer: 0, copFireTimer: 0, autoAcc: 0, eventSpawnAcc: 0, barkCooldown: 0, rafId: 0,
+        mgActive: false, mgMode: 'bar', mgPos: 0, mgDir: 1, mgCb: null, mgSeq: [], mgStep: 0,
+        camPos: { x: 0, y: 12, z: 0 }, camInitialized: false,
+        buildings: [], trees: [], vehicles: [], npcs: [], bullets: [], particleMeshes: [],
+        bGrid: new Map(),
+        keys: Object.create(null),
+        joy: { x: 0, y: 0, active: false },
+        canvas: $('gameCanvas'),
+        miniCanvas: $('minimapCanvas'),
+        mapCanvas: $('fullMapCanvas'),
+        mapBgCanvas: null,
+        scene: null, camera: null, renderer: null, dirLight: null, hemiLight: null,
+        ferrisWheel: null, playerGroup: null, waypointBeacon: null,
+        playerHeadlight: null, playerHeadlightTarget: null,
+        groundMat: null, waterMat: null, pierMat: null, buildingMat: null,
+        gridTexCache: new Map(), buildingTex: null,
+        sharedGeo: Object.create(null),
+        sharedMat: Object.create(null),
+        bulletGeo: null, bulletMatFriendly: null, bulletMatHostile: null, partGeo: null,
+        partMatCache: new Map(),
+        vehMeshes: new Map(), vehMats: new Map(), npcMeshes: new Map(), bulletMeshes: [],
+        disposables: new Set(),
+        listeners: []
+      };
+
+      const miniCtx = app.miniCanvas.getContext('2d');
+      const mapCtx = app.mapCanvas.getContext('2d');
+
+      const onPier = (x, y) => Math.hypot(x - PIER_HUB.x, y - PIER_HUB.y) < 150 ||
+        PIER_BOARDS.some(b => x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h);
+      const inWater = (x, y, pad = 0) => !onPier(x, y) &&
+        x > WATER_RECT.x + pad && x < WATER_RECT.x + WATER_RECT.w - pad &&
+        y > WATER_RECT.y + pad && y < WATER_RECT.y + WATER_RECT.h - pad;
+
+      function addListener(target, type, fn, opts) {
+        target.addEventListener(type, fn, opts);
+        app.listeners.push(() => target.removeEventListener(type, fn, opts));
+      }
+
+      function buildGrid() {
+        app.bGrid.clear();
+        for (const b of app.buildings) {
+          const minX = Math.floor(b.x / GRID), maxX = Math.floor((b.x + b.w) / GRID);
+          const minY = Math.floor(b.y / GRID), maxY = Math.floor((b.y + b.h) / GRID);
+          for (let gx = minX; gx <= maxX; gx++) for (let gy = minY; gy <= maxY; gy++) {
+            const k = `${gx},${gy}`;
+            let arr = app.bGrid.get(k); if (!arr) { arr = []; app.bGrid.set(k, arr); }
+            arr.push(b);
+          }
+        }
+      }
+      function nearBuildings(x, y, pad = 48) {
+        const minX = Math.floor((x - pad) / GRID), maxX = Math.floor((x + pad) / GRID);
+        const minY = Math.floor((y - pad) / GRID), maxY = Math.floor((y + pad) / GRID);
+        const out = [];
+        for (let gx = minX; gx <= maxX; gx++) for (let gy = minY; gy <= maxY; gy++) {
+          const arr = app.bGrid.get(`${gx},${gy}`); if (arr) out.push(...arr);
+        }
+        return out;
+      }
+      function hitBuilding(x, y, pad = 4) {
+        return nearBuildings(x, y, 48).some(b => x >= b.x - pad && x <= b.x + b.w + pad && y >= b.y - pad && y <= b.y + b.h + pad);
+      }
+      function resolveCircleRect(ent, r, rad = 14) {
+        const cx = Math.max(r.x, Math.min(ent.x, r.x + r.w)), cy = Math.max(r.y, Math.min(ent.y, r.y + r.h));
+        const dx = ent.x - cx, dy = ent.y - cy, d2 = dx * dx + dy * dy;
+        if (d2 >= rad * rad) return false;
+        const d = Math.sqrt(d2) || 0.001, ov = rad - d;
+        ent.x += (dx / d) * ov; ent.y += (dy / d) * ov; return true;
+      }
+      function isClearOnFoot(x, y, rad = 14) {
+        if (x < 40 + rad || x > WORLD.w - 40 - rad || y < 40 + rad || y > WORLD.h - 40 - rad) return false;
+        if (inWater(x, y, rad * 0.55)) return false;
+        return !hitBuilding(x, y, rad + 2);
+      }
+      function sanitizeVehicleRef() {
+        const p = app.state.player;
+        if (p.inVehicle === null || p.inVehicle === undefined) return null;
+        const v = app.vehicles.find(x => x.id === p.inVehicle);
+        if (!v || v.wrecked) { p.inVehicle = null; return null; }
+        return v;
+      }
+      function findSafeExit(x, y, baseAngle = 0) {
+        const dists = [40, 58, 80, 106, 138];
+        const offsets = [Math.PI / 2, -Math.PI / 2, Math.PI, 0, Math.PI * 0.75, -Math.PI * 0.75, Math.PI * 0.25, -Math.PI * 0.25];
+        for (const d of dists) for (const off of offsets) {
+          const cx = x + Math.cos(baseAngle + off) * d, cy = y + Math.sin(baseAngle + off) * d;
+          if (isClearOnFoot(cx, cy, 14)) return { x: cx, y: cy };
+        }
+        const probe = { x: Math.max(60, Math.min(WORLD.w - 60, x)), y: Math.max(60, Math.min(WORLD.h - 60, y)) };
+        for (const b of nearBuildings(probe.x, probe.y, 80)) resolveCircleRect(probe, b, 22);
+        return probe;
+      }
+
+      function trackDisp(obj) { if (obj && typeof obj.dispose === 'function') app.disposables.add(obj); return obj; }
+      function getSharedGeo(key, factory) {
+        if (!app.sharedGeo[key]) app.sharedGeo[key] = trackDisp(factory());
+        return app.sharedGeo[key];
+      }
+      function getSharedMat(key, factory) {
+        if (!app.sharedMat[key]) app.sharedMat[key] = trackDisp(factory());
+        return app.sharedMat[key];
+      }
+      function disposeGroupMaterials(obj, protectedMats = null) {
+        if (!obj) return;
+        obj.traverse(node => {
+          const mats = Array.isArray(node.material) ? node.material : (node.material ? [node.material] : []);
+          for (const mat of mats) {
+            if (protectedMats && protectedMats.has(mat)) continue;
+            if (app.disposables.has(mat)) { mat.dispose(); app.disposables.delete(mat); }
+          }
+        });
+      }
+
+      function getGridTexture(tier) {
+        if (app.gridTexCache.has(tier)) return app.gridTexCache.get(tier);
+        const size = tier === 'hi' ? 256 : 128;
+        const c = document.createElement('canvas'); c.width = c.height = size;
+        const g = c.getContext('2d');
+        g.fillStyle = '#1a2230'; g.fillRect(0, 0, size, size);
+        g.strokeStyle = 'rgba(148,163,184,0.16)'; g.lineWidth = 1;
+        const step = size / 8;
+        for (let i = 0; i <= size; i += step) {
+          g.beginPath(); g.moveTo(i, 0); g.lineTo(i, size); g.stroke();
+          g.beginPath(); g.moveTo(0, i); g.lineTo(size, i); g.stroke();
+        }
+        const tex = trackDisp(new THREE.CanvasTexture(c));
+        tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+        tex.repeat.set(28, 22);
+        app.gridTexCache.set(tier, tex);
+        return tex;
+      }
+
+      function getBuildingTexture() {
+        if (app.buildingTex) return app.buildingTex;
+        const c = document.createElement('canvas'); c.width = c.height = 128;
+        const g = c.getContext('2d');
+        g.fillStyle = '#e2e8f0'; g.fillRect(0, 0, 128, 128);
+        g.fillStyle = '#0f172a';
+        for (let y = 12; y < 116; y += 26) {
+          for (let x = 10; x < 118; x += 22) {
+            g.fillRect(x, y, 12, 16);
+            g.fillStyle = ((x + y) % 3 === 0) ? '#fde68a' : '#38bdf8';
+            g.fillRect(x + 2, y + 2, 8, 5);
+            g.fillStyle = '#0f172a';
+          }
+        }
+        const tex = trackDisp(new THREE.CanvasTexture(c));
+        tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+        app.buildingTex = tex;
+        return tex;
+      }
+
+      function applyGraphicsSettings() {
+        if (!app.renderer) return;
+        const g = app.state.graphics;
+        const shdRatio = g.shadows / 100;
+        app.renderer.shadowMap.enabled = g.shadows > 0;
+        if (app.dirLight) {
+          const sz = shdRatio > 0.7 ? 1536 : shdRatio > 0.35 ? 1024 : 512;
+          if (app.dirLight.shadow.mapSize.x !== sz) {
+            app.dirLight.shadow.mapSize.set(sz, sz);
+            if (app.dirLight.shadow.map) { app.dirLight.shadow.map.dispose(); app.dirLight.shadow.map = null; }
+          }
+          app.dirLight.shadow.bias = -0.0005;
+        }
+        const texRatio = g.textures / 100;
+        if (app.groundMat) {
+          const nextMap = texRatio > 0.45 ? getGridTexture(texRatio > 0.75 ? 'hi' : 'lo') : null;
+          if (app.groundMat.map !== nextMap) { app.groundMat.map = nextMap; app.groundMat.needsUpdate = true; }
+          app.groundMat.roughness = 1.0 - texRatio * 0.22;
+        }
+        if (app.buildingMat) {
+          const nextBMap = texRatio > 0.5 ? getBuildingTexture() : null;
+          if (app.buildingMat.map !== nextBMap) { app.buildingMat.map = nextBMap; app.buildingMat.needsUpdate = true; }
+        }
+        const refRatio = g.reflections / 100;
+        if (app.waterMat) {
+          app.waterMat.metalness = 0.25 + refRatio * 0.65;
+          app.waterMat.roughness = 0.65 - refRatio * 0.5;
+          app.waterMat.envMapIntensity = 0.3 + refRatio * 1.4;
+        }
+        for (const mat of app.vehMats.values()) {
+          mat.metalness = 0.15 + refRatio * 0.6;
+          mat.roughness = 0.7 - refRatio * 0.45;
+        }
+      }
+
+      function buildCharMesh(shirtColor, skinColor) {
+        const g = new THREE.Group();
+        const bodyMat = trackDisp(new THREE.MeshStandardMaterial({ color: shirtColor }));
+        const body = new THREE.Mesh(getSharedGeo('charBody', () => new THREE.BoxGeometry(1.1, 1.8, 0.7)), bodyMat);
+        body.position.y = 1.4; body.castShadow = true; g.add(body);
+        const headMat = trackDisp(new THREE.MeshStandardMaterial({ color: skinColor }));
+        const head = new THREE.Mesh(getSharedGeo('charHead', () => new THREE.SphereGeometry(0.46, 12, 12)), headMat);
+        head.position.y = 2.75; head.castShadow = true; g.add(head);
+        const legMat = getSharedMat('charLegMat', () => new THREE.MeshStandardMaterial({ color: '#1e293b' }));
+        const legGeo = getSharedGeo('charLegGeo', () => new THREE.BoxGeometry(0.36, 1.0, 0.38));
+        const legL = new THREE.Mesh(legGeo, legMat); legL.position.set(-0.28, 0.5, 0); g.add(legL);
+        const legR = new THREE.Mesh(legGeo, legMat); legR.position.set(0.28, 0.5, 0); g.add(legR);
+        g.userData = { body, head, legL, legR };
+        return g;
+      }
+
+      function buildVehMesh(v) {
+        const g = new THREE.Group();
+        const mat = trackDisp(new THREE.MeshStandardMaterial({ color: v.color, roughness: 0.35, metalness: 0.45 }));
+        app.vehMats.set(v.id, mat);
+        const w = v.w * SCALE, h = v.h * SCALE, d = v.id === 'plane' ? 1.2 : v.id === 'bus' ? 2.4 : 1.5;
+        const hull = new THREE.Mesh(getSharedGeo(`vehHull_${v.id}`, () => new THREE.BoxGeometry(w, d, h)), mat);
+        hull.position.y = d / 2 + 0.35; hull.castShadow = true; g.add(hull);
+        const cabinMat = getSharedMat('vehCabinMat', () => new THREE.MeshStandardMaterial({ color: '#0f172a', roughness: 0.1, metalness: 0.8 }));
+        const cabin = new THREE.Mesh(getSharedGeo(`vehCabin_${v.id}`, () => new THREE.BoxGeometry(w * 0.52, d * 0.65, h * 0.82)), cabinMat);
+        cabin.position.set(-w * 0.06, d + 0.25, 0); g.add(cabin);
+        if (v.id === 'car') {
+          const wing = new THREE.Mesh(getSharedGeo('vehWing', () => new THREE.BoxGeometry(0.32, 0.22, h * 0.92)), mat);
+          wing.position.set(-w * 0.45, d * 0.95, 0); g.add(wing);
+        }
+        const lampMat = getSharedMat('vehLampMat', () => new THREE.MeshBasicMaterial({ color: '#fef08a' }));
+        const lampGeo = getSharedGeo('vehLampGeo', () => new THREE.BoxGeometry(0.18, 0.22, 0.32));
+        const lampL = new THREE.Mesh(lampGeo, lampMat);
+        const lampR = new THREE.Mesh(lampGeo, lampMat);
+        lampL.position.set(w * 0.5, 0.85, h * 0.32); lampR.position.set(w * 0.5, 0.85, -h * 0.32);
+        g.add(lampL, lampR);
+        if (!v.water) {
+          const wheelMat = getSharedMat('vehWheelMat', () => new THREE.MeshStandardMaterial({ color: '#090d16' }));
+          const whGeo = getSharedGeo('vehWheelGeo', () => new THREE.CylinderGeometry(0.45, 0.45, 0.3, 10));
+          [[-w * 0.32, h * 0.52], [w * 0.32, h * 0.52], [-w * 0.32, -h * 0.52], [w * 0.32, -h * 0.52]].forEach(([wx, wz]) => {
+            const wh = new THREE.Mesh(whGeo, wheelMat);
+            wh.rotation.x = Math.PI / 2; wh.position.set(wx, 0.45, wz); g.add(wh);
+          });
+        }
+        return g;
+      }
+
+      function genCity() {
+        app.buildings.length = 0; app.trees.length = 0; app.mapBgCanvas = null;
+        let s = 4219;
+        const rand = () => (s = (s * 1664525 + 1013904223) % 4294967296) / 4294967296;
+        const roofs = ['#334155', '#3b4863', '#4c3f6e', '#2c4c63', '#574435'];
+        const accents = ['#e5a93c', '#38bdf8', '#f472b6', '#34d399'];
+        for (let gx = 0; gx < WORLD.w; gx += ROAD) for (let gy = 0; gy < WORLD.h; gy += ROAD) {
+          if (gx >= WATER_RECT.x && gy >= WATER_RECT.y) continue;
+          const bx = gx + 54, by = gy + 54, bw = ROAD - 108, bh = ROAD - 108;
+          if (bw < 90 || bh < 90) continue;
+          const cx = bx + bw / 2, cy = by + bh / 2;
+          if (inWater(cx, cy, 30)) continue;
+          if (DISTRICTS.some(d => Math.hypot(cx - d.x, cy - d.y) < d.r * 0.72) && rand() < 0.65) continue;
+          const cols = rand() > 0.55 ? 2 : 1, rows = rand() > 0.55 ? 2 : 1, pad = 12;
+          const cw = (bw - pad * (cols + 1)) / cols, ch = (bh - pad * (rows + 1)) / rows;
+          for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+            const x = bx + pad + c * (cw + pad), y = by + pad + r * (ch + pad);
+            if (rand() < 0.24) { app.trees.push({ x: x + cw / 2, y: y + ch / 2, r: 10 + rand() * 7 }); continue; }
+            app.buildings.push({ x, y, w: cw, h: ch, height: 10 + rand() * 22, roof: roofs[Math.floor(rand() * roofs.length)], neon: rand() < 0.18 ? accents[Math.floor(rand() * accents.length)] : null });
+          }
+        }
+        buildGrid();
+      }
+
+      function buildCity3D() {
+        genCity();
+        const gridMat = trackDisp(new THREE.MeshBasicMaterial({ color: '#334155' }));
+        for (let x = 0; x <= WORLD.w; x += ROAD) {
+          const road = new THREE.Mesh(trackDisp(new THREE.PlaneGeometry(1.4, WORLD.h * SCALE)), gridMat);
+          road.rotation.x = -Math.PI / 2; road.position.set(x * SCALE, 0.03, WORLD.h * SCALE / 2); app.scene.add(road);
+        }
+        for (let y = 0; y <= WORLD.h; y += ROAD) {
+          const road = new THREE.Mesh(trackDisp(new THREE.PlaneGeometry(WORLD.w * SCALE, 1.4)), gridMat);
+          road.rotation.x = -Math.PI / 2; road.position.set(WORLD.w * SCALE / 2, 0.03, y * SCALE); app.scene.add(road);
+        }
+
+        const boxGeo = trackDisp(new THREE.BoxGeometry(1, 1, 1));
+        app.buildingMat = trackDisp(new THREE.MeshStandardMaterial({ roughness: 0.72 }));
+        const bInst = new THREE.InstancedMesh(boxGeo, app.buildingMat, app.buildings.length);
+        bInst.castShadow = true; bInst.receiveShadow = true;
+        const dummy = new THREE.Object3D(), col = new THREE.Color();
+        const neonList = [];
+        app.buildings.forEach((b, i) => {
+          const bh = b.height * SCALE * 2.2;
+          dummy.position.set((b.x + b.w / 2) * SCALE, bh / 2, (b.y + b.h / 2) * SCALE);
+          dummy.scale.set(b.w * SCALE, bh, b.h * SCALE);
+          dummy.updateMatrix();
+          bInst.setMatrixAt(i, dummy.matrix);
+          col.set(b.roof); bInst.setColorAt(i, col);
+          if (b.neon) neonList.push({ b, bh });
+        });
+        bInst.instanceMatrix.needsUpdate = true;
+        if (bInst.instanceColor) bInst.instanceColor.needsUpdate = true;
+        app.scene.add(bInst);
+
+        if (neonList.length) {
+          const nInst = new THREE.InstancedMesh(boxGeo, trackDisp(new THREE.MeshBasicMaterial({ color: '#ffffff' })), neonList.length);
+          neonList.forEach(({ b, bh }, i) => {
+            dummy.position.set((b.x + b.w / 2) * SCALE, bh + 0.14, (b.y + b.h / 2) * SCALE);
+            dummy.scale.set(b.w * SCALE * 0.96, 0.36, b.h * SCALE * 0.96);
+            dummy.updateMatrix();
+            nInst.setMatrixAt(i, dummy.matrix);
+            col.set(b.neon); nInst.setColorAt(i, col);
+          });
+          nInst.instanceMatrix.needsUpdate = true;
+          if (nInst.instanceColor) nInst.instanceColor.needsUpdate = true;
+          app.scene.add(nInst);
+        }
+
+        const trunkInst = new THREE.InstancedMesh(trackDisp(new THREE.CylinderGeometry(0.22, 0.3, 1.6, 6)), trackDisp(new THREE.MeshStandardMaterial({ color: '#5c3a21' })), app.trees.length);
+        const crownInst = new THREE.InstancedMesh(trackDisp(new THREE.DodecahedronGeometry(1)), trackDisp(new THREE.MeshStandardMaterial({ color: '#1f6f4a' })), app.trees.length);
+        crownInst.castShadow = true;
+        app.trees.forEach((tr, i) => {
+          dummy.position.set(tr.x * SCALE, 0.8, tr.y * SCALE); dummy.scale.set(1, 1, 1); dummy.updateMatrix(); trunkInst.setMatrixAt(i, dummy.matrix);
+          const r = tr.r * SCALE * 1.4;
+          dummy.position.set(tr.x * SCALE, 2.4, tr.y * SCALE); dummy.scale.set(r, r, r); dummy.updateMatrix(); crownInst.setMatrixAt(i, dummy.matrix);
+        });
+        trunkInst.instanceMatrix.needsUpdate = true; crownInst.instanceMatrix.needsUpdate = true;
+        app.scene.add(trunkInst, crownInst);
+
+        const railMat = trackDisp(new THREE.MeshStandardMaterial({ color: '#cbd5e1', roughness: 0.4 }));
+        const lampMat = trackDisp(new THREE.MeshBasicMaterial({ color: '#fde68a' }));
+        const lampGeo = trackDisp(new THREE.SphereGeometry(0.32, 8, 8));
+        for (const b of PIER_BOARDS) {
+          const x0 = b.x * SCALE, x1 = (b.x + b.w) * SCALE, z0 = b.y * SCALE, z1 = (b.y + b.h) * SCALE;
+          const topRail = new THREE.Mesh(trackDisp(new THREE.BoxGeometry((x1 - x0), 0.14, 0.14)), railMat);
+          topRail.position.set((x0 + x1) / 2, 1.35, z0); app.scene.add(topRail);
+          const lamp = new THREE.Mesh(lampGeo, lampMat); lamp.position.set(x0 + 1.2, 2.8, z0 + 1.2); app.scene.add(lamp);
+          const lamp2 = new THREE.Mesh(lampGeo, lampMat); lamp2.position.set(x1 - 1.2, 2.8, z1 - 1.2); app.scene.add(lamp2);
+        }
+
+        for (const d of DISTRICTS) {
+          const ring = new THREE.Mesh(trackDisp(new THREE.RingGeometry(d.r * SCALE * 0.65, d.r * SCALE * 0.75, 28)), trackDisp(new THREE.MeshBasicMaterial({ color: d.color, side: THREE.DoubleSide, transparent: true, opacity: 0.45 })));
+          ring.rotation.x = -Math.PI / 2; ring.position.set(d.x * SCALE, 0.09, d.y * SCALE);
+          app.scene.add(ring);
+        }
+      }
+
+      function showFallback(msg) {
+        const dict = I18N[app.state.lang] || I18N.en;
+        $('fallbackDesc').textContent = msg || dict.fallbackMsg;
+        $('fallbackOverlay').classList.remove('hidden');
+      }
+
+      function initThree() {
+        if (!window.THREE) { showFallback(); return; }
+        try {
+          app.scene = new THREE.Scene();
+          app.scene.background = new THREE.Color('#0c1729');
+          app.scene.fog = new THREE.FogExp2('#0c1729', 0.004);
+
+          app.camera = new THREE.PerspectiveCamera(58, 16 / 9, 0.2, 420);
+          app.renderer = new THREE.WebGLRenderer({ canvas: app.canvas, antialias: true, powerPreference: 'high-performance' });
+          app.renderer.shadowMap.enabled = true;
+          app.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+          app.hemiLight = new THREE.HemisphereLight('#bae6fd', '#1e293b', 0.95);
+          app.scene.add(app.hemiLight);
+
+          app.dirLight = new THREE.DirectionalLight('#fff3d6', 1.45);
+          app.dirLight.castShadow = true;
+          const d = 64;
+          app.dirLight.shadow.camera.left = -d; app.dirLight.shadow.camera.right = d;
+          app.dirLight.shadow.camera.top = d; app.dirLight.shadow.camera.bottom = -d;
+          app.scene.add(app.dirLight, app.dirLight.target);
+
+          app.groundMat = trackDisp(new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.85 }));
+          const ground = new THREE.Mesh(trackDisp(new THREE.PlaneGeometry(WORLD.w * SCALE, WORLD.h * SCALE)), app.groundMat);
+          ground.rotation.x = -Math.PI / 2; ground.position.set(WORLD.w * SCALE / 2, 0, WORLD.h * SCALE / 2); ground.receiveShadow = true;
+          app.scene.add(ground);
+
+          app.waterMat = trackDisp(new THREE.MeshStandardMaterial({ color: '#075985', roughness: 0.2, metalness: 0.65 }));
+          const water = new THREE.Mesh(trackDisp(new THREE.PlaneGeometry(WATER_RECT.w * SCALE, WATER_RECT.h * SCALE)), app.waterMat);
+          water.rotation.x = -Math.PI / 2; water.position.set((WATER_RECT.x + WATER_RECT.w / 2) * SCALE, 0.08, (WATER_RECT.y + WATER_RECT.h / 2) * SCALE);
+          app.scene.add(water);
+
+          app.pierMat = trackDisp(new THREE.MeshStandardMaterial({ color: '#9a663b', roughness: 0.85 }));
+          for (const b of PIER_BOARDS) {
+            const m = new THREE.Mesh(trackDisp(new THREE.BoxGeometry(b.w * SCALE, 0.6, b.h * SCALE)), app.pierMat);
+            m.position.set((b.x + b.w / 2) * SCALE, 0.35, (b.y + b.h / 2) * SCALE); m.receiveShadow = true;
+            app.scene.add(m);
+          }
+
+          app.ferrisWheel = new THREE.Group();
+          app.ferrisWheel.position.set(2595 * SCALE, 6.2, 1625 * SCALE);
+          const rim = new THREE.Mesh(trackDisp(new THREE.TorusGeometry(4.4, 0.16, 10, 32)), trackDisp(new THREE.MeshStandardMaterial({ color: '#2dd4bf', emissive: '#0f766e', emissiveIntensity: 0.4 })));
+          app.ferrisWheel.add(rim);
+          const spokeGeo = trackDisp(new THREE.BoxGeometry(8.8, 0.08, 0.08));
+          const spokeMat = trackDisp(new THREE.MeshStandardMaterial({ color: '#94a3b8' }));
+          const cabinGeo = trackDisp(new THREE.BoxGeometry(0.9, 0.7, 0.9));
+          for (let i = 0; i < 12; i++) {
+            const a = (Math.PI * 2 * i) / 12;
+            const spoke = new THREE.Mesh(spokeGeo, spokeMat); spoke.rotation.z = a; app.ferrisWheel.add(spoke);
+            const cabin = new THREE.Mesh(cabinGeo, trackDisp(new THREE.MeshStandardMaterial({ color: i % 2 ? '#eab308' : '#f97316' })));
+            cabin.position.set(Math.cos(a) * 4.4, Math.sin(a) * 4.4, 0); app.ferrisWheel.add(cabin);
+          }
+          app.scene.add(app.ferrisWheel);
+
+          app.waypointBeacon = new THREE.Mesh(
+            trackDisp(new THREE.CylinderGeometry(0.35, 0.35, 45, 12, 1, true)),
+            trackDisp(new THREE.MeshBasicMaterial({ color: '#38bdf8', transparent: true, opacity: 0.35, side: THREE.DoubleSide }))
+          );
+          app.scene.add(app.waypointBeacon);
+
+          app.playerGroup = buildCharMesh('#2d6a62', '#b47b56');
+          app.scene.add(app.playerGroup);
+
+          app.playerHeadlight = new THREE.SpotLight('#fef08a', 0, 38, Math.PI / 4, 0.55, 1.2);
+          app.playerHeadlightTarget = new THREE.Object3D();
+          app.playerHeadlight.target = app.playerHeadlightTarget;
+          app.scene.add(app.playerHeadlight, app.playerHeadlightTarget);
+
+          app.bulletGeo = trackDisp(new THREE.SphereGeometry(0.22, 6, 6));
+          app.bulletMatFriendly = trackDisp(new THREE.MeshBasicMaterial({ color: '#fef08a' }));
+          app.bulletMatHostile = trackDisp(new THREE.MeshBasicMaterial({ color: '#fb7185' }));
+          app.partGeo = trackDisp(new THREE.BoxGeometry(0.55, 0.55, 0.55));
+
+          buildCity3D();
+          applyGraphicsSettings();
+          syncEntityMeshes();
+          $('fallbackOverlay').classList.add('hidden');
+        } catch (err) {
+          showFallback(err?.message || 'WebGL init error');
+        }
+      }
+
+      function syncEntityMeshes() {
+        if (!app.scene) return;
+        const sharedVehMats = new Set(Object.values(app.sharedMat));
+        for (const m of app.vehMeshes.values()) { app.scene.remove(m); disposeGroupMaterials(m, sharedVehMats); }
+        app.vehMeshes.clear(); app.vehMats.clear();
+        for (const v of app.vehicles) { const m = buildVehMesh(v); app.scene.add(m); app.vehMeshes.set(v.id, m); }
+        for (const m of app.npcMeshes.values()) { app.scene.remove(m); disposeGroupMaterials(m, sharedVehMats); }
+        app.npcMeshes.clear();
+        for (const n of app.npcs) { const m = buildCharMesh(n.isCop ? '#1d4ed8' : n.color, '#c28b68'); app.scene.add(m); app.npcMeshes.set(n.id, m); }
+        applyGraphicsSettings();
+      }
+
+      function seedEntities() {
+        app.vehicles.length = 0;
+        const spawns = [
+          ['car', 500, 360, false, 0], ['moto', 820, 720, false, 0], ['bus', 1080, 920, true, Math.PI / 2],
+          ['boat', 2740, 1660, false, 0.2], ['boat', 2720, 2020, true, -0.4], ['plane', 2480, 360, false, 0],
+          ['car', 1620, 1080, true, Math.PI], ['moto', 720, 1280, true, -Math.PI / 2], ['car', 1440, 1260, true, 0]
+        ];
+        spawns.forEach(([t, x, y, ai, a], id) => {
+          const spec = VEH_TYPES.find(v => v.id === t);
+          app.vehicles.push({ id, ...spec, x, y, angle: a, speedVal: ai ? 105 : 0, ai, hp: 100, wrecked: false, respawnTimer: 0, turnCooldown: 0, altitude: 0 });
+        });
+        app.npcs.length = 0;
+        const pal = ['#e11d48', '#2563eb', '#0d9488', '#d97706', '#7c3aed', '#db2777'];
+        for (let i = 0; i < 56; i++) {
+          const d = DISTRICTS[i % DISTRICTS.length];
+          const ang = Math.random() * Math.PI * 2, dist = 25 + Math.random() * d.r * 0.55;
+          const pos = findSafeExit(d.x + Math.cos(ang) * dist, d.y + Math.sin(ang) * dist, ang);
+          app.npcs.push({ id: i, x: pos.x, y: pos.y, angle: ang, color: pal[i % pal.length], isCop: i % 9 === 0, hp: 60, timer: Math.random() * 4, phase: Math.random() * 6, fleeing: 0 });
+        }
+        syncEntityMeshes();
+      }
+
+      function getPartMat(color) {
+        let mat = app.partMatCache.get(color);
+        if (!mat) { mat = trackDisp(new THREE.MeshBasicMaterial({ color })); app.partMatCache.set(color, mat); }
+        return mat;
+      }
+      function spawnParticles3D(x, y, color, count = 6) {
+        if (!app.scene || app.particleMeshes.length > 90) return;
+        const mat = getPartMat(color);
+        for (let i = 0; i < count; i++) {
+          const m = new THREE.Mesh(app.partGeo, mat);
+          m.position.set(x * SCALE, 1.2 + Math.random() * 1.4, y * SCALE);
+          app.scene.add(m);
+          app.particleMeshes.push({ m, vx: (Math.random() - 0.5) * 6, vy: 3 + Math.random() * 4, vz: (Math.random() - 0.5) * 6, life: 0.5 });
+        }
+      }
+
+      function toast(msg, ms = 2400) {
+        const b = $('toastBox'); b.textContent = msg; b.classList.remove('hidden');
+        clearTimeout(toast._t); toast._t = setTimeout(() => b.classList.add('hidden'), ms);
+      }
+      function setDamageFlash(opacity) { $('damageFlash').style.opacity = String(opacity); }
+      function triggerDamageFlash() { app.flashTimer = 0.25; setDamageFlash(1); }
+      function applyLang() {
+        const dict = I18N[app.state.lang] || I18N.en;
+        document.documentElement.lang = app.state.lang;
+        document.querySelectorAll('[data-i18n]').forEach(el => { if (dict[el.dataset.i18n]) el.textContent = dict[el.dataset.i18n]; });
+      }
+
+      function getStatusLabel() {
+        const s = app.state.status;
+        if (s.vipPass && s.luxRide) return 'TYCOON';
+        if (s.vipPass) return 'VIP';
+        if (app.state.player.money >= 500) return 'HUSTLER';
+        return 'FREE';
+      }
+
+      function saveSlot(slot, auto = false) {
+        app.state.timestamp = Date.now();
+        if (writeStorage(slot, app.state)) {
+          app.saveQuotaWarned = false;
+          $('autosaveLabel').textContent = `v1.6.1 3D • ${auto ? 'Autosave' : 'Slot ' + slot} ${new Date(app.state.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
+          if (!auto) toast(`💾 Slot ${slot} kaydedildi`);
+          renderSaveSlots();
+        } else if (!auto || !app.saveQuotaWarned) {
+          app.saveQuotaWarned = true;
+          toast('⚠️ Kayıt hatası');
+        }
+      }
+      function loadSlot(slot) {
+        const raw = readStorage(slot);
+        if (!raw) return false;
+        app.state = migrateSave(raw); sanitizeVehicleRef(); applyLang(); syncSettings(); applyGraphicsSettings(); resize(); app.lastHudKey = ''; return true;
+      }
+      function renderSaveSlots() {
+        const wrap = $('saveSlots'); wrap.replaceChildren();
+        ['auto', '1', '2', '3'].forEach(slot => {
+          const d = readStorage(slot);
+          const el = document.createElement('div'); el.className = 'card between';
+          const info = document.createElement('div');
+          const title = document.createElement('div'); title.style.fontWeight = '800'; title.textContent = slot === 'auto' ? '⚡ Autosave' : `💾 Slot ${slot}`;
+          const sub = document.createElement('small'); sub.style.color = 'var(--muted)';
+          sub.textContent = d ? `${d.player?.money ?? 0} 🪙 • ${(d.career?.active || 'FREE').toUpperCase()}` : 'Boş';
+          info.append(title, sub);
+          const actions = document.createElement('div'); actions.className = 'row';
+          if (d) {
+            const lb = document.createElement('button'); lb.className = 'btn btn-ghost'; lb.style.cssText = 'padding:7px 12px;font-size:12px;'; lb.textContent = 'Yükle';
+            lb.onclick = () => { if (loadSlot(slot)) { closeAllModals(); startPlay(); } };
+            actions.appendChild(lb);
+          }
+          if (slot !== 'auto') {
+            const sb = document.createElement('button'); sb.className = 'btn btn-primary'; sb.style.cssText = 'padding:7px 12px;font-size:12px;'; sb.textContent = 'Kaydet';
+            sb.onclick = () => saveSlot(slot, false);
+            actions.appendChild(sb);
+          }
+          el.append(info, actions); wrap.appendChild(el);
+        });
+      }
+      function renderCareers() {
+        const wrap = $('careerCards'); wrap.replaceChildren();
+        [['clown', '1. Palyaço Yolu', '#eab308'], ['shop', '2. Yerel Dükkan', '#f43f5e'], ['zerbar', '3. ZER BAR Yolu', '#ec4899']].forEach(([id, t, col]) => {
+          const card = document.createElement('div'); card.className = 'card col';
+          const top = document.createElement('div'); top.className = 'between';
+          const strong = document.createElement('strong'); strong.style.color = col; strong.textContent = t;
+          const btn = document.createElement('button'); btn.className = 'btn btn-ghost'; btn.style.cssText = 'padding:6px 11px;font-size:12px;'; btn.textContent = 'GPS / Seç';
+          btn.onclick = () => { app.state.career.active = id; const dist = DISTRICTS.find(x => x.id === id); if (dist) app.state.waypoint = { x: dist.x, y: dist.y, label: dist.name }; saveSlot('auto', true); closeAllModals(); toast(`GPS: ${dist?.name || id}`); };
+          top.append(strong, btn);
+          const bar = document.createElement('div'); bar.className = 'bar-bg';
+          const fill = document.createElement('div'); fill.style.cssText = `height:100%;width:${app.state.career[id] || 0}%;background:${col};`;
+          bar.appendChild(fill); card.append(top, bar); wrap.appendChild(card);
+        });
+      }
+      function makeStatusCard(title, badgeText, badgeColor, desc, btnLabel, disabled, onClick) {
+        const card = document.createElement('div'); card.className = 'card col';
+        const top = document.createElement('div'); top.className = 'between';
+        const strong = document.createElement('strong'); strong.textContent = title;
+        const badge = document.createElement('span'); badge.style.cssText = `color:${badgeColor};font-weight:800;`; badge.textContent = badgeText;
+        top.append(strong, badge);
+        const small = document.createElement('small'); small.style.color = 'var(--muted)'; small.textContent = desc;
+        const btn = document.createElement('button'); btn.className = 'btn btn-primary'; btn.style.cssText = 'padding:7px 12px;font-size:12px;';
+        btn.disabled = disabled; btn.textContent = btnLabel; btn.onclick = onClick;
+        card.append(top, small, btn);
+        return card;
+      }
+      function renderUpgrades() {
+        const wrap = $('upgradeCards'); wrap.replaceChildren();
+        const u = app.state.upgrades;
+        [
+          ['engine', '🏎️ Motor Tuning', '+%6 araç hızı/seviye', 140],
+          ['armor', '🛡️ Zırh Kaplama', '+%12 araç dayanıklılığı', 120],
+          ['stamina', '⚡ Kondisyon', 'Daha az enerji tüketimi', 110]
+        ].forEach(([k, name, desc, baseCost]) => {
+          const lv = u[k] || 0, cost = Math.round(baseCost * (1 + lv * 0.65));
+          wrap.appendChild(makeStatusCard(
+            name, `Lv.${lv}/5`, 'var(--accent)', desc,
+            lv >= 5 ? 'Maksimum' : `Yükselt (-${cost} 🪙)`, lv >= 5,
+            () => {
+              if (lv >= 5) return;
+              if (app.state.player.money < cost) return toast('Yetersiz Muztoken');
+              app.state.player.money -= cost; u[k] = lv + 1; AudioSys.coin(); saveSlot('auto', true); renderUpgrades(); renderHud(); toast(`${name} Lv.${u[k]}`);
+            }
+          ));
+        });
+
+        const st = app.state.status;
+        wrap.appendChild(makeStatusCard(
+          '👑 VIP Penthouse Kartı', st.vipPass ? 'AKTİF' : '350 🪙', 'var(--accent)',
+          'ZER BAR ve Apartmanlarda +%20 kazanç ve saygı.',
+          st.vipPass ? 'Sahipsin' : 'Satın Al (-350 🪙)', st.vipPass,
+          () => {
+            if (st.vipPass) return;
+            if (app.state.player.money < 350) return toast('350 Muztoken gerekli');
+            app.state.player.money -= 350; st.vipPass = true; AudioSys.coin(); saveSlot('auto', true); renderUpgrades(); renderHud(); toast('👑 VIP Kartı açıldı!');
+          }
+        ));
+        wrap.appendChild(makeStatusCard(
+          '🏎️ Lüks Coupe Modu', st.luxRide ? 'AKTİF' : '420 🪙', 'var(--cyan)',
+          'Araç hızına +%15 statü bonusu ekler.',
+          st.luxRide ? 'Sahipsin' : 'Satın Al (-420 🪙)', st.luxRide,
+          () => {
+            if (st.luxRide) return;
+            if (app.state.player.money < 420) return toast('420 Muztoken gerekli');
+            app.state.player.money -= 420; st.luxRide = true; AudioSys.coin(); saveSlot('auto', true); renderUpgrades(); renderHud(); toast('🏎️ Lüks Mod aktif!');
+          }
+        ));
+      }
+      function syncSettings() {
+        const s = app.state;
+        $('langSel').value = s.lang; $('resSel').value = s.resolution;
+        $('btnModeToggle').textContent = s.mode === 'freeroam' ? 'FREE ROAM' : 'STORY MODE';
+        $('sTex').value = s.graphics.textures; $('sShd').value = s.graphics.shadows; $('sRef').value = s.graphics.reflections;
+        $('vTex').textContent = s.graphics.textures + '%'; $('vShd').textContent = s.graphics.shadows + '%'; $('vRef').textContent = s.graphics.reflections + '%';
+        document.querySelectorAll('.aud').forEach(sl => {
+          const k = sl.dataset.aud, v = s.audio[k] ?? 80;
+          sl.value = v; AudioSys.setVol(k, v / 100);
+          const lbl = $('vAud' + k[0].toUpperCase() + k.slice(1)); if (lbl) lbl.textContent = v + '%';
+        });
+      }
+
+      const OVERLAY_IDS = ['wheelOverlay', 'mgOverlay', 'mapOverlay', 'actionOverlay', 'sysOverlay', 'endingOverlay', 'wastedOverlay'];
+      const hasOpenModal = () => OVERLAY_IDS.some(id => !$(id).classList.contains('hidden'));
+      function closeAllModals() {
+        OVERLAY_IDS.slice(0, -1).forEach(id => $(id).classList.add('hidden'));
+        app.mgActive = false;
+      }
+      function returnToMenu() {
+        saveSlot('auto', true); closeAllModals(); $('wastedOverlay').classList.add('hidden');
+        $('mainMenu').classList.remove('hidden'); $('introOverlay').classList.add('hidden'); $('hudOverlay').classList.add('hidden');
+        app.phase = 'menu';
+      }
+
+      function cycleCam() {
+        const order = ['chase', 'high', 'first'];
+        app.state.camMode = order[(order.indexOf(app.state.camMode) + 1) % order.length];
+        toast(`🎥 Kamera: ${app.state.camMode.toUpperCase()}`);
+      }
+
+      function startLiveEvent(forceType = null) {
+        const le = app.state.liveEvent;
+        if (le.type && !forceType) return;
+        const hour = (app.state.timeMinutes / 60) % 24;
+        const night = hour < 6 || hour > 19.5;
+        const pool = ['escape', 'boat_race', ...(night ? ['night_raid'] : [])];
+        const type = forceType || pool[Math.floor(Math.random() * pool.length)];
+        if (type === 'escape') {
+          const dest = DISTRICTS.find(d => d.id === 'airport') || DISTRICTS[0];
+          app.state.player.wanted = Math.max(app.state.player.wanted, 2);
+          app.state.liveEvent = { type: 'escape', label: '🚨 Zamanlı Kaçış', timer: 55, targetDistrict: dest.id, reward: 220 };
+          app.state.waypoint = { x: dest.x, y: dest.y, label: dest.name };
+          AudioSys.siren(); toast('🚨 Zamanlı Kaçış başladı! 55sn içinde Airport’a ulaş!');
+        } else if (type === 'boat_race') {
+          const dest = DISTRICTS.find(d => d.id === 'seaport') || DISTRICTS[0];
+          app.state.liveEvent = { type: 'boat_race', label: '🚤 Liman Yarışı', timer: 50, targetDistrict: dest.id, reward: 190 };
+          app.state.waypoint = { x: dest.x, y: dest.y, label: dest.name };
+          toast('🚤 İskele Tekne Yarışı! 50sn içinde Seaport’a git!');
+        } else {
+          const dest = DISTRICTS.find(d => d.id === 'zerbar') || DISTRICTS[0];
+          app.state.liveEvent = { type: 'night_raid', label: '🌙 Gece Baskını', timer: 60, targetDistrict: dest.id, reward: 270 };
+          app.state.waypoint = { x: dest.x, y: dest.y, label: dest.name };
+          toast('🌙 Gece Baskını! 60sn içinde ZER BAR’a ulaş!');
+        }
+      }
+
+      function checkLiveEventArrival(d) {
+        const le = app.state.liveEvent;
+        if (!le.type || le.targetDistrict !== d.id) return;
+        const reward = le.reward;
+        app.state.player.money += reward;
+        if (le.type === 'escape') app.state.player.wanted = 0;
+        app.state.liveEvent = { type: null, label: '', timer: 0, targetDistrict: null, reward: 0 };
+        AudioSys.coin(); toast(`🏆 ${d.name} Olayı Tamamlandı! +${reward} 🪙`);
+      }
+
+      function triggerNpcBark() {
+        if (app.barkCooldown > 0 || !app.npcs.length) return;
+        const p = app.state.player;
+        const near = app.npcs.find(n => Math.hypot(n.x - p.x, n.y - p.y) < 120);
+        if (!near) return;
+        app.barkCooldown = 9;
+        let pool = NPC_BARKS.street;
+        if (p.wanted >= 2) pool = NPC_BARKS.wanted;
+        else if (p.outfit === 'clown') pool = NPC_BARKS.clown;
+        else if (app.state.status.vipPass) pool = NPC_BARKS.vip;
+        else if (onPier(p.x, p.y)) pool = NPC_BARKS.pier;
+        toast(`💬 ${near.isCop ? '👮 Polis' : '🧑 Şehirli'}: "${pool[Math.floor(Math.random() * pool.length)]}"`, 2200);
+      }
+
+      function startMG(title, desc, cb, mode = 'bar') {
+        app.mgActive = true; app.mgMode = mode; app.mgPos = 0; app.mgDir = 1; app.mgCb = cb;
+        $('mgTitle').textContent = title; $('mgDesc').textContent = desc;
+        $('mgBarWrap').classList.toggle('hidden', mode !== 'bar');
+        $('mgStop').classList.toggle('hidden', mode !== 'bar');
+        $('mgOrderWrap').classList.toggle('hidden', mode !== 'order');
+        if (mode === 'order') {
+          const pool = ['🍜 Kebap', '🥭 Mango', '☕ Espresso', '🍸 ZER Fizz'];
+          app.mgSeq = [pool[Math.floor(Math.random() * pool.length)], pool[Math.floor(Math.random() * pool.length)], pool[Math.floor(Math.random() * pool.length)]];
+          app.mgStep = 0;
+          $('mgOrderTarget').textContent = `Sıra: ${app.mgSeq.join(' → ')} (Adım 1/3)`;
+          const box = $('mgOrderButtons'); box.replaceChildren();
+          pool.forEach(item => {
+            const b = document.createElement('button'); b.className = 'order-chip'; b.textContent = item;
+            b.onclick = () => {
+              if (!app.mgActive) return;
+              if (app.mgSeq[app.mgStep] === item) {
+                app.mgStep++;
+                if (app.mgStep >= app.mgSeq.length) { app.mgActive = false; $('mgOverlay').classList.add('hidden'); app.mgCb?.(true); }
+                else $('mgOrderTarget').textContent = `Sıra: ${app.mgSeq.join(' → ')} (Adım ${app.mgStep + 1}/3)`;
+              } else { app.mgActive = false; $('mgOverlay').classList.add('hidden'); app.mgCb?.(false); }
+            };
+            box.appendChild(b);
+          });
+        }
+        $('mgOverlay').classList.remove('hidden');
+      }
+
+      function startIntro() {
+        AudioSys.init(); AudioSys.click(); closeAllModals(); $('wastedOverlay').classList.add('hidden');
+        app.state = defaultState(); seedEntities(); applyLang(); syncSettings(); applyGraphicsSettings(); resize();
+        app.phase = 'intro'; app.introT = 0; app.lastIntroIdx = -1; $('mainMenu').classList.add('hidden'); $('introOverlay').classList.remove('hidden');
+      }
+      function startPlay() {
+        AudioSys.init(); AudioSys.click(); closeAllModals(); $('wastedOverlay').classList.add('hidden');
+        if (!app.npcs.length) seedEntities(); sanitizeVehicleRef();
+        app.phase = 'playing'; app.lastHudKey = ''; $('mainMenu').classList.add('hidden'); $('introOverlay').classList.add('hidden'); $('hudOverlay').classList.remove('hidden');
+        if (document.activeElement && typeof document.activeElement.blur === 'function') document.activeElement.blur();
+        saveSlot('auto', true);
+      }
+
+      function triggerWasted(reason = 'Sağlığın tükendi.') {
+        if (app.phase === 'wasted') return;
+        app.phase = 'wasted';
+        const p = app.state.player, fine = Math.min(p.money, 60);
+        p.money = Math.max(0, p.money - fine); p.wanted = 0; p.inVehicle = null; p.hp = 0;
+        $('wastedDesc').textContent = `${reason} Hastane masrafı: -${fine} 🪙`;
+        $('wastedOverlay').classList.remove('hidden'); AudioSys.blast(); saveSlot('auto', true);
+      }
+
+      const nearDistrict = () => DISTRICTS.find(d => Math.hypot(app.state.player.x - d.x, app.state.player.y - d.y) < d.r * 0.78) || null;
+
+      function interact() {
+        const d = nearDistrict();
+        if (!d) { triggerNpcBark(); return toast('Yakında nokta yok. Harita (M) aç.'); }
+        if (d.id === 'bazaar') app.state.quests.visitedBazaar = true;
+        checkContractArrival(d); checkLiveEventArrival(d); triggerNpcBark(); AudioSys.click();
+        $('actKicker').textContent = `${d.tag} • BASILIKUM 3D`; $('actTitle').textContent = `${d.icon} ${d.name}`; $('actDesc').textContent = d.desc;
+        const box = $('actList'); box.replaceChildren();
+        const add = (lbl, fn) => { const b = document.createElement('button'); b.className = 'btn btn-ghost card'; b.style.textAlign = 'left'; b.textContent = lbl; b.onclick = () => { fn(); renderHud(); }; box.appendChild(b); };
+        if (d.id === 'bazaar') { add('🍜 Kebap (-25 🪙)', () => buyFood(25, 35, 15)); add('🥭 Feast (-60 🪙)', () => buyFood(60, 80, 35)); }
+        if (d.id === 'pier') { add('🎡 Dönme Dolap (-20 🪙)', () => { if (app.state.player.money < 20) return toast('Yetersiz Muztoken'); app.state.player.money -= 20; app.state.player.energy = Math.min(100, app.state.player.energy + 35); AudioSys.coin(); toast('🎡 İskele manzarası harika!'); }); add('🎪 Sahne Şovu (+110 🪙)', () => work('clown', 110, 20, true)); }
+        if (d.id === 'clown') add('🤡 Ritim Şovu', () => { closeAllModals(); startMG('Palyaço Şovu', 'Altın bölgede durdur!', ok => work('clown', ok ? 85 : 35, ok ? 30 : 12, ok), 'bar'); });
+        if (d.id === 'shop') add('🏪 Hızlı Sipariş Vardiyası', () => { app.state.quests.firstShift = true; closeAllModals(); startMG('Dükkan Siparişi', '3 ürünü sırayla seç!', ok => { if (!ok) app.state.player.hp = Math.max(15, app.state.player.hp - 10); work('shop', ok ? 125 : 45, ok ? 34 : 12, ok); }, 'order'); });
+        if (d.id === 'zerbar') {
+          add('🍸 Kokteyl Şovu', () => { closeAllModals(); startMG('ZER BAR Şovu', 'Mükemmel döküş!', ok => { app.state.player.romance = Math.min(100, app.state.player.romance + (ok ? 18 : 6)); work('zerbar', ok ? 175 : 70, ok ? 35 : 15, ok); }, 'bar'); });
+          if (app.state.status.vipPass) add('👑 VIP Kasa Bonusu (+140 🪙)', () => { app.state.player.money += 140; AudioSys.coin(); toast('👑 VIP Kasa: +140 🪙'); });
+        }
+        if (d.id === 'blackmarket') {
+          add('🏏 Sopa (-90 🪙)', () => buyWeap('bat', 90));
+          add('🔫 Tabanca (-220 🪙)', () => buyWeap('pistol', 220));
+          add('🎲 Riskli Bahis (-75 🪙 → %55 +185)', () => {
+            if (app.state.player.money < 75) return toast('75 Muztoken gerekli');
+            app.state.player.money -= 75;
+            if (Math.random() < 0.55) { app.state.player.money += 185; app.state.status.betsWon++; AudioSys.coin(); toast('🎲 Kazandın! +185 🪙'); }
+            else { app.state.player.wanted = Math.min(5, app.state.player.wanted + 1); AudioSys.hit(); toast('🎲 Kasa aldı! Aranma +1'); }
+          });
+        }
+        if (d.id === 'apartments') {
+          add('💘 Randevu (-50 🪙)', () => { if (app.state.player.money < 50) return toast('Yetersiz Muztoken'); app.state.player.money -= 50; app.state.quests.firstDate = true; app.state.player.romance = Math.min(100, app.state.player.romance + 25); AudioSys.coin(); toast('✨ Randevu tamam!'); });
+          add('🛏️ Dinlen (+45 HP)', () => { app.state.player.hp = Math.min(100, app.state.player.hp + 45); app.state.player.energy = 100; });
+        }
+        if (d.id === 'airport' || d.id === 'seaport') { const dest = DISTRICTS.find(x => x.id === (d.id === 'airport' ? 'seaport' : 'airport')); add(`🚀 Hat: ${dest.name} (-40 🪙)`, () => { if (app.state.player.money < 40) return toast('Yetersiz Muztoken'); app.state.player.money -= 40; app.state.player.x = dest.x; app.state.player.y = dest.y; checkLiveEventArrival(dest); saveSlot('auto', true); closeAllModals(); }); }
+        if (d.id === 'prison' && app.state.player.wanted > 0) add('⛓️ Tahliye Ol', () => { app.state.player.wanted = 0; app.state.player.hp = 100; closeAllModals(); });
+        add('🧭 GPS Hedefi', () => { app.state.waypoint = { x: d.x, y: d.y, label: d.name }; closeAllModals(); });
+        $('actionOverlay').classList.remove('hidden');
+      }
+
+      function pickContractTarget(excludeId = null) {
+        const pool = DISTRICTS.filter(d => d.id !== excludeId && d.id !== 'prison');
+        return pool[Math.floor(Math.random() * pool.length)];
+      }
+      function checkContractArrival(d) {
+        const c = app.state.contracts;
+        if (!c.active || c.targetDistrict !== d.id) return;
+        c.progress++; AudioSys.coin();
+        if (c.progress >= 3) {
+          c.completed++; c.active = null; c.progress = 0; c.targetDistrict = null;
+          app.state.player.money += 260; toast('🏆 Sözleşme Tamamlandı! +260 🪙');
+        } else {
+          const next = pickContractTarget(d.id); c.targetDistrict = next.id;
+          app.state.waypoint = { x: next.x, y: next.y, label: next.name };
+          toast(`📦 Teslimat (${c.progress}/3) • Yeni GPS: ${next.name}`);
+        }
+      }
+      function openContracts() {
+        AudioSys.click(); const c = app.state.contracts, le = app.state.liveEvent;
+        const target = DISTRICTS.find(d => d.id === c.targetDistrict);
+        $('actKicker').textContent = 'CONTRACTS & EVENTS'; $('actTitle').textContent = '📜 Yan Sözleşmeler & Anlık Olaylar';
+        $('actDesc').textContent = `Tamamlanan: ${c.completed} • Aktif: ${c.active ? `${c.active} (${c.progress}/3 → ${target?.name || ''})` : 'Yok'}${le.type ? ` • Olay: ${le.label} (${Math.ceil(le.timer)}sn)` : ''}`;
+        const box = $('actList'); box.replaceChildren();
+        const b = document.createElement('button'); b.className = 'btn btn-primary card'; b.textContent = '⚡ GPS Kurye Sözleşmesi (+260 🪙)';
+        b.onclick = () => { const first = pickContractTarget(nearDistrict()?.id || null); app.state.contracts = { active: 'Basilikum Kurye', progress: 0, targetDistrict: first.id, completed: c.completed }; app.state.waypoint = { x: first.x, y: first.y, label: first.name }; closeAllModals(); toast(`⚡ Hedef GPS: ${first.name}`); };
+        const ev = document.createElement('button'); ev.className = 'btn btn-ghost card'; ev.textContent = '🚨 Anlık Olay Tetikle (Kaçış/Yarış/Baskın)';
+        ev.onclick = () => { closeAllModals(); startLiveEvent(); };
+        box.append(b, ev); $('actionOverlay').classList.remove('hidden');
+      }
+
+      function buyFood(cost, hg, hp, en = 15) {
+        const p = app.state.player;
+        if (p.money < cost) return toast('Yetersiz Muztoken');
+        p.money -= cost; p.hunger = Math.min(100, p.hunger + hg); p.hp = Math.min(100, p.hp + hp); p.energy = Math.min(100, p.energy + en);
+        AudioSys.coin(); toast('😋 Afiyet olsun!');
+      }
+      function buyWeap(w, cost) {
+        const p = app.state.player;
+        if (p.money < cost) return toast('Yetersiz Muztoken');
+        p.money -= cost; p.weapon = w; p.wanted = Math.min(5, p.wanted + 1); AudioSys.coin(); toast(`🔫 ${w.toUpperCase()} alındı`);
+      }
+      function work(path, pay, prog, ok) {
+        if (ok) { app.combo = Math.min(5, app.combo + 1); app.comboTimer = 9; } else app.combo = 0;
+        const vipMult = app.state.status.vipPass ? 1.2 : 1;
+        const bonus = Math.round(pay * (1 + app.combo * 0.12) * vipMult);
+        app.state.career.active = path; app.state.player.money += bonus; app.state.career[path] = Math.min(100, (app.state.career[path] || 0) + prog);
+        AudioSys.coin(); toast(`+${bonus} 🪙 • %${app.state.career[path]}`);
+        if (app.state.mode === 'story' && app.state.career[path] >= 100) triggerEnding(path);
+      }
+      function triggerEnding(path) {
+        app.phase = 'ending';
+        if (!app.state.career.endingsUnlocked.includes(path)) app.state.career.endingsUnlocked.push(path);
+        saveSlot('auto', true);
+        const map = {
+          clown: ['ENDING 1 • CLOWN', 'Şehrin En Sevilen Palyaçosu', 'Dürüst emeğiyle Basilikum’da efsane oldu.'],
+          shop: ['ENDING 2 • SHOP', 'Karanlık Kasa', 'Yüksek Muztoken kazandı.'],
+          zerbar: ['ENDING 3 • ZER BAR', 'Milyoner Barmen', 'ZER BAR’ı zirveye taşıdı.']
+        }[path];
+        $('endBadge').textContent = map[0]; $('endTitle').textContent = map[1]; $('endDesc').textContent = map[2];
+        $('endStats').textContent = `🪙 ${app.state.player.money} MUZTOKEN`; $('endingOverlay').classList.remove('hidden');
+      }
+
+      function toggleVeh() {
+        const p = app.state.player;
+        if (p.inVehicle !== null) {
+          const v = sanitizeVehicleRef();
+          if (v) { const exit = findSafeExit(v.x, v.y, v.angle); p.x = exit.x; p.y = exit.y; v.ai = true; v.altitude = 0; }
+          p.inVehicle = null; return toast('Araçtan indin');
+        }
+        const near = app.vehicles.find(v => !v.wrecked && Math.hypot(v.x - p.x, v.y - p.y) < 95);
+        if (near) { p.inVehicle = near.id; near.ai = false; AudioSys.click(); toast(`${near.icon} ${near.name}`); }
+        else toast('Yakında sağlam araç yok');
+      }
+
+      function wreckVehicle(v) {
+        if (v.wrecked) return;
+        v.wrecked = true; v.ai = false; v.speedVal = 0; v.altitude = 0; v.respawnTimer = 28; app.shake = 14; app.hitStop = 0.05; AudioSys.blast();
+        spawnParticles3D(v.x, v.y, '#f97316', 14);
+        if (app.state.player.inVehicle === v.id) {
+          const exit = findSafeExit(v.x, v.y, v.angle);
+          app.state.player.inVehicle = null; app.state.player.x = exit.x; app.state.player.y = exit.y;
+          app.state.player.hp = Math.max(0, app.state.player.hp - 35); triggerDamageFlash();
+          if (app.state.player.hp <= 0) { triggerWasted('Araç patladı.'); return; }
+          toast('💥 Araç patladı! (-35 HP)');
+        }
+      }
+
+      function respawnNpcSafely(n) {
+        n.hp = 60;
+        const d = DISTRICTS[Math.floor(Math.random() * DISTRICTS.length)];
+        const ang = Math.random() * Math.PI * 2;
+        const ex = findSafeExit(d.x + Math.cos(ang) * 90, d.y + Math.sin(ang) * 90, ang);
+        n.x = ex.x; n.y = ex.y; n.fleeing = 0;
+      }
+
+      function attack() {
+        const p = app.state.player, gun = p.weapon === 'pistol';
+        if (!gun && p.energy < 2) return toast('Enerjin çok düşük');
+        if (!gun) p.energy = Math.max(0, p.energy - 2.5);
+        app.atkAnim = 1;
+        if (gun) {
+          AudioSys.shot(); app.shake = 8;
+          app.bullets.push({ x: p.x + Math.cos(p.angle) * 20, y: p.y + Math.sin(p.angle) * 20, vx: Math.cos(p.angle) * 700, vy: Math.sin(p.angle) * 700, life: 0.55, dmg: 45, isGun: true, hostile: false });
+          p.wanted = Math.min(5, p.wanted + 1); app.wantedDecay = 0; AudioSys.siren();
+        } else {
+          AudioSys.hit(); app.shake = 3.5;
+          const reach = p.weapon === 'bat' ? 54 : 42, dmg = p.weapon === 'bat' ? 38 : 24;
+          for (const n of app.npcs) if (Math.hypot(n.x - p.x, n.y - p.y) < reach) {
+            n.hp -= dmg; n.fleeing = 2.2; n.angle = Math.atan2(n.y - p.y, n.x - p.x); app.hitStop = 0.025;
+            spawnParticles3D(n.x, n.y, '#fb7185', 5);
+            if (n.hp <= 0) { respawnNpcSafely(n); p.money += 18; }
+          }
+        }
+      }
+
+      function updateWeather(hour) {
+        const s = app.state;
+        if (hour < 6 || hour > 19.5) { s.weather = '🌙'; s.eventName = 'Neon Gece Vardiyası'; }
+        else if (hour >= 14 && hour < 17) { s.weather = '🌬️'; s.eventName = 'Kıyı Rüzgârı'; }
+        else { s.weather = '☀️'; s.eventName = 'Açık Gökyüzü'; }
+      }
+
+      function updateSim(dt) {
+        if (app.hitStop > 0) { app.hitStop -= dt; return; }
+        app.atkAnim = Math.max(0, app.atkAnim - dt * 5);
+        app.barkCooldown = Math.max(0, app.barkCooldown - dt);
+        if (app.flashTimer > 0) { app.flashTimer = Math.max(0, app.flashTimer - dt); setDamageFlash(app.flashTimer * 3.2); }
+        if (app.mgActive && app.mgMode === 'bar') { app.mgPos += app.mgDir * 88 * dt; if (app.mgPos >= 92) { app.mgPos = 92; app.mgDir = -1; } if (app.mgPos <= 0) { app.mgPos = 0; app.mgDir = 1; } $('mgCursor').style.left = app.mgPos + '%'; }
+        if (app.comboTimer > 0) { app.comboTimer -= dt; if (app.comboTimer <= 0) app.combo = 0; }
+        app.state.timeMinutes = (app.state.timeMinutes + dt * 4.5) % 1440;
+        updateWeather((app.state.timeMinutes / 60) % 24);
+        const p = app.state.player;
+        p.hunger = Math.max(0, p.hunger - dt * 0.18);
+        if (p.hunger <= 0) p.hp = Math.max(0, p.hp - dt * 1.4);
+        if (p.hp <= 0) { triggerWasted('Açlık veya hasar seni yere serdi.'); return; }
+        if (p.wanted > 0) { app.wantedDecay += dt; if (app.wantedDecay > 22) { p.wanted--; app.wantedDecay = 0; } }
+
+        const le = app.state.liveEvent;
+        if (le.type) {
+          le.timer -= dt;
+          if (le.timer <= 0) { app.state.liveEvent = { type: null, label: '', timer: 0, targetDistrict: null, reward: 0 }; toast('⌛ Anlık olay süresi doldu.'); }
+        } else if ((app.eventSpawnAcc += dt) > 65) { app.eventSpawnAcc = 0; startLiveEvent(); }
+
+        let ix = app.joy.x, iy = app.joy.y;
+        if (app.keys['KeyW'] || app.keys['ArrowUp']) iy -= 1; if (app.keys['KeyS'] || app.keys['ArrowDown']) iy += 1;
+        if (app.keys['KeyA'] || app.keys['ArrowLeft']) ix -= 1; if (app.keys['KeyD'] || app.keys['ArrowRight']) ix += 1;
+        const mag = Math.hypot(ix, iy); if (mag > 1) { ix /= mag; iy /= mag; }
+
+        let mx = ix, my = iy;
+        if (app.state.camMode === 'first' && mag > 0.05) {
+          const fwd = -iy, strafe = ix;
+          mx = Math.cos(p.angle) * fwd - Math.sin(p.angle) * strafe;
+          my = Math.sin(p.angle) * fwd + Math.cos(p.angle) * strafe;
+        }
+
+        const activeVeh = sanitizeVehicleRef();
+        const luxMult = app.state.status.luxRide ? 1.15 : 1;
+        const engMult = (1 + (app.state.upgrades?.engine || 0) * 0.06) * luxMult;
+        const armorMult = Math.max(0.45, 1 - (app.state.upgrades?.armor || 0) * 0.12);
+        const stamMult = Math.max(0.45, 1 - (app.state.upgrades?.stamina || 0) * 0.1);
+        if (activeVeh) {
+          const v = activeVeh, maxSpd = v.speed * engMult;
+          if (mag > 0.1) {
+            const targetAngle = app.state.camMode === 'first' ? v.angle - ix * 1.85 * dt : Math.atan2(my, mx);
+            if (app.state.camMode === 'first') {
+              v.angle = targetAngle;
+              v.speedVal = Math.max(-maxSpd * 0.35, Math.min(maxSpd, v.speedVal - iy * 510 * engMult * dt));
+            } else {
+              let diff = targetAngle - v.angle;
+              while (diff > Math.PI) diff -= Math.PI * 2; while (diff < -Math.PI) diff += Math.PI * 2;
+              v.angle += diff * Math.min(1, dt * (Math.abs(diff) > 1.1 ? 5.2 : 8.6));
+              v.speedVal = Math.min(maxSpd, v.speedVal + 510 * engMult * dt);
+            }
+          } else v.speedVal = Math.max(0, v.speedVal - 390 * dt);
+          if (v.hp < 50 && (app.smokeAcc += dt) > 0.16) { app.smokeAcc = 0; spawnParticles3D(v.x, v.y, v.hp < 25 ? '#f97316' : '#475569', 2); }
+          v.altitude = v.id === 'plane' ? v.altitude + (Math.min(7.5, (v.speedVal / maxSpd) * 7.5) - v.altitude) * Math.min(1, dt * 3) : 0;
+          const nx = Math.max(60, Math.min(WORLD.w - 60, v.x + Math.cos(v.angle) * v.speedVal * dt));
+          const ny = Math.max(60, Math.min(WORLD.h - 60, v.y + Math.sin(v.angle) * v.speedVal * dt));
+          const onDock = onPier(nx, ny);
+          const waterOk = inWater(nx, ny, 8);
+          if (v.water) {
+            if (waterOk || onDock) { v.x = nx; v.y = ny; if (onDock) v.speedVal *= 0.72; }
+            else v.speedVal *= 0.25;
+          } else if (v.id === 'plane' || !waterOk || onDock) {
+            v.x = nx; v.y = ny;
+            if (onDock && v.id !== 'plane') v.speedVal *= 0.86;
+          } else {
+            v.speedVal *= 0.2;
+          }
+          if (v.id !== 'plane') {
+            for (const b of nearBuildings(v.x, v.y, 64)) if (resolveCircleRect(v, b, 28)) {
+              const impact = v.speedVal * 0.035 * armorMult;
+              v.hp = Math.max(0, v.hp - impact); v.speedVal *= 0.32; app.shake = Math.min(12, 3 + impact * 0.3);
+              spawnParticles3D(v.x, v.y, impact > 6 ? '#f97316' : '#fbbf24', 3);
+              if (v.hp <= 0) { wreckVehicle(v); return; }
+            }
+          }
+          p.x = v.x; p.y = v.y; p.angle = v.angle;
+        } else {
+          const sprint = (app.keys['ShiftLeft'] || app.keys['ShiftRight']) && p.energy > 4;
+          const pierBoost = onPier(p.x, p.y) ? 0.92 : 1;
+          const speed = (sprint ? 310 * (1 + (app.state.upgrades?.stamina || 0) * 0.04) : 215) * pierBoost;
+          if (mag > 0.1) {
+            if (sprint) p.energy = Math.max(0, p.energy - dt * 11 * stamMult);
+            const nx = Math.max(40, Math.min(WORLD.w - 40, p.x + mx * speed * dt)), ny = Math.max(40, Math.min(WORLD.h - 40, p.y + my * speed * dt));
+            if (onPier(nx, ny) || !inWater(nx, ny, 4)) { p.x = nx; p.y = ny; }
+            for (const b of nearBuildings(p.x, p.y, 44)) resolveCircleRect(p, b, 14);
+            p.angle = app.state.camMode === 'first' ? p.angle - ix * 2.4 * dt : Math.atan2(my, mx);
+            p.walkPhase += dt * (sprint ? 15 : 11);
+          } else p.energy = Math.min(100, p.energy + dt * 4.5);
+        }
+
+        for (let i = 0; i < app.vehicles.length; i++) {
+          const v = app.vehicles[i];
+          if (v.wrecked) { v.respawnTimer -= dt; if (v.respawnTimer <= 0) { v.wrecked = false; v.hp = 100; v.ai = true; } continue; }
+          if (v.ai && p.inVehicle !== v.id) {
+            v.turnCooldown = Math.max(0, v.turnCooldown - dt); const px = v.x, py = v.y;
+            v.x += Math.cos(v.angle) * v.speedVal * dt; v.y += Math.sin(v.angle) * v.speedVal * dt;
+            let hit = v.x < 140 || v.x > WORLD.w - 140 || v.y < 140 || v.y > WORLD.h - 140;
+            const onDock = onPier(v.x, v.y);
+            if (!v.water && v.id !== 'plane' && !onDock && inWater(v.x, v.y, 12)) hit = true;
+            if (v.water && !onDock && !inWater(v.x, v.y, -40)) hit = true;
+            if (v.id !== 'plane') for (const b of nearBuildings(v.x, v.y, 64)) if (!hit && resolveCircleRect(v, b, 26)) hit = true;
+            if (hit) { v.x = px; v.y = py; if (v.turnCooldown <= 0) { v.angle += (Math.random() > 0.5 ? 1 : -1) * Math.PI * 0.5; v.turnCooldown = 0.65; } }
+          }
+          for (let j = i + 1; j < app.vehicles.length; j++) {
+            const o = app.vehicles[j];
+            if (o.wrecked || v.id === 'plane' || o.id === 'plane') continue;
+            const dx = o.x - v.x, dy = o.y - v.y, dist = Math.hypot(dx, dy), minD = (v.w + o.w) * 0.42;
+            if (dist > 0.01 && dist < minD) {
+              const push = (minD - dist) * 0.5, nx = dx / dist, ny = dy / dist;
+              v.x -= nx * push; v.y -= ny * push; o.x += nx * push; o.y += ny * push;
+              const rel = Math.abs(v.speedVal - o.speedVal);
+              if (rel > 85) {
+                const dmg = rel * 0.06;
+                v.hp = Math.max(0, v.hp - dmg * armorMult); o.hp = Math.max(0, o.hp - dmg);
+                app.shake = Math.max(app.shake, 5);
+                if (v.hp <= 0) wreckVehicle(v);
+                if (o.hp <= 0) wreckVehicle(o);
+              }
+              v.speedVal *= 0.65; o.speedVal *= 0.65;
+            }
+          }
+        }
+
+        app.copFireTimer = Math.max(0, app.copFireTimer - dt);
+        for (const n of app.npcs) {
+          n.timer -= dt;
+          if (n.fleeing > 0) {
+            n.fleeing -= dt;
+            const fx = n.x + Math.cos(n.angle) * 115 * dt, fy = n.y + Math.sin(n.angle) * 115 * dt;
+            if ((onPier(fx, fy) || !inWater(fx, fy, 6)) && !hitBuilding(fx, fy, 10)) { n.x = fx; n.y = fy; } else n.angle += Math.PI * 0.6;
+            n.phase += dt * 11; continue;
+          }
+          if (n.isCop && p.wanted >= 2) {
+            const dist = Math.hypot(p.x - n.x, p.y - n.y), a = Math.atan2(p.y - n.y, p.x - n.x);
+            const cx = n.x + Math.cos(a) * (dist > 90 ? 162 : 105) * dt, cy = n.y + Math.sin(a) * (dist > 90 ? 162 : 105) * dt;
+            if ((onPier(cx, cy) || !inWater(cx, cy, 6)) && !hitBuilding(cx, cy, 10)) { n.x = cx; n.y = cy; } else n.angle = a + Math.PI * 0.5;
+            n.angle = a; n.phase += dt * 12;
+            if (p.wanted >= 3 && dist < 340 && app.copFireTimer <= 0) { app.copFireTimer = 1.45; app.bullets.push({ x: n.x, y: n.y, vx: Math.cos(a) * 440, vy: Math.sin(a) * 440, life: 0.75, dmg: 12, isGun: true, hostile: true }); }
+            if (dist < 34) { p.wanted = 0; p.money = Math.max(0, p.money - 45); p.x = 380; p.y = 380; p.inVehicle = null; AudioSys.siren(); toast('⛓️ ARRESTED! (-45 🪙)'); }
+          } else {
+            if (n.timer <= 0) { n.angle += (Math.random() - 0.5) * 1.8; n.timer = 1.6 + Math.random() * 2.5; }
+            const nx = Math.max(60, Math.min(WORLD.w - 60, n.x + Math.cos(n.angle) * 30 * dt)), ny = Math.max(60, Math.min(WORLD.h - 60, n.y + Math.sin(n.angle) * 30 * dt));
+            if ((onPier(nx, ny) || !inWater(nx, ny, 8)) && !hitBuilding(nx, ny, 10)) { n.x = nx; n.y = ny; } else n.angle += Math.PI * 0.75;
+            n.phase += dt * 5;
+          }
+        }
+
+        for (let i = app.bullets.length - 1; i >= 0; i--) {
+          const b = app.bullets[i]; b.x += b.vx * dt; b.y += b.vy * dt; b.life -= dt; let consumed = hitBuilding(b.x, b.y, 0);
+          if (consumed) spawnParticles3D(b.x, b.y, '#94a3b8', 2);
+          if (!consumed && b.hostile) {
+            if (Math.hypot(b.x - p.x, b.y - p.y) < 22) {
+              if (activeVeh) { activeVeh.hp = Math.max(0, activeVeh.hp - b.dmg * armorMult); if (activeVeh.hp <= 0) wreckVehicle(activeVeh); }
+              else { p.hp = Math.max(0, p.hp - b.dmg); triggerDamageFlash(); if (p.hp <= 0) { triggerWasted('Polis ateşinden etkilendin.'); return; } }
+              consumed = true;
+            }
+          } else if (!consumed) {
+            for (const v of app.vehicles) if (!v.wrecked && p.inVehicle !== v.id && Math.hypot(b.x - v.x, b.y - v.y) < v.w * 0.55) {
+              v.hp = Math.max(0, v.hp - b.dmg * 0.65); spawnParticles3D(v.x, v.y, '#fbbf24', 4);
+              if (v.hp <= 0) wreckVehicle(v);
+              consumed = true; break;
+            }
+            if (!consumed) for (const n of app.npcs) if (Math.hypot(n.x - b.x, n.y - b.y) < 22) {
+              n.hp -= b.dmg; n.fleeing = 2.4; spawnParticles3D(n.x, n.y, '#fb7185', 5);
+              if (n.hp <= 0) { respawnNpcSafely(n); p.money += 18; }
+              consumed = true; break;
+            }
+          }
+          if (consumed || b.life <= 0) app.bullets.splice(i, 1);
+        }
+
+        for (let i = app.particleMeshes.length - 1; i >= 0; i--) {
+          const pt = app.particleMeshes[i]; pt.life -= dt; pt.vy -= 12 * dt;
+          pt.m.position.x += pt.vx * dt; pt.m.position.y = Math.max(0.2, pt.m.position.y + pt.vy * dt); pt.m.position.z += pt.vz * dt;
+          if (pt.life <= 0) { app.scene.remove(pt.m); app.particleMeshes.splice(i, 1); }
+        }
+        app.shake = Math.max(0, app.shake - dt * 28);
+        if (!app.state.quests.earned500 && p.money >= 500) { app.state.quests.earned500 = true; toast('🏆 500 Muztoken Görevi Tamamlandı!'); }
+        const near = nearDistrict(); $('interactBox').classList.toggle('hidden', !near); if (near) $('interactLabel').textContent = `${near.icon} ${near.name}`;
+      }
+
+      function updateScene3D(t) {
+        if (!app.renderer || !app.scene) return;
+        const p = app.state.player;
+        const hour = (app.state.timeMinutes / 60) % 24, night = hour < 6 || hour > 19.5;
+        app.scene.background.set(night ? '#060c1a' : '#2b5876');
+        app.scene.fog.color.copy(app.scene.background);
+        app.dirLight.intensity = night ? 0.35 : 1.45;
+        app.hemiLight.intensity = night ? 0.45 : 0.95;
+
+        if (app.ferrisWheel) app.ferrisWheel.rotation.z = t * 0.35;
+
+        app.playerGroup.visible = p.inVehicle === null;
+        const playerY = p.inVehicle === null && onPier(p.x, p.y) ? 0.55 : 0;
+        app.playerGroup.position.set(p.x * SCALE, playerY, p.y * SCALE);
+        app.playerGroup.rotation.y = -p.angle + Math.PI / 2;
+        app.playerGroup.userData.legL.rotation.x = Math.sin(p.walkPhase) * 0.6;
+        app.playerGroup.userData.legR.rotation.x = -Math.sin(p.walkPhase) * 0.6;
+        const shirtHex = p.outfit === 'clown' || p.weapon === 'clown' ? '#eab308' : p.outfit === 'bomber' ? '#4b5e43' : '#2d6a62';
+        app.playerGroup.userData.body.material.color.set(shirtHex);
+
+        const activeVeh = sanitizeVehicleRef();
+        const beamOn = night || Boolean(activeVeh);
+        const vehAlt = activeVeh ? (activeVeh.altitude || 0) : 0;
+        app.playerHeadlight.intensity = beamOn ? (night ? 5.5 : 1.8) : 0;
+        app.playerHeadlight.position.set(p.x * SCALE, (activeVeh ? 1.6 : 2.1 + playerY) + vehAlt, p.y * SCALE);
+        app.playerHeadlightTarget.position.set((p.x + Math.cos(p.angle) * 260) * SCALE, 0.4 + vehAlt * 0.5, (p.y + Math.sin(p.angle) * 260) * SCALE);
+
+        for (const v of app.vehicles) {
+          const m = app.vehMeshes.get(v.id); if (!m) continue;
+          const dockY = !v.water && v.id !== 'plane' && onPier(v.x, v.y) ? 0.55 : 0;
+          m.position.set(v.x * SCALE, (v.water ? 0.15 : dockY) + (v.altitude || 0), v.y * SCALE);
+          m.rotation.y = -v.angle;
+        }
+        for (const n of app.npcs) {
+          const m = app.npcMeshes.get(n.id); if (!m) continue;
+          m.position.set(n.x * SCALE, onPier(n.x, n.y) ? 0.55 : 0, n.y * SCALE);
+          m.rotation.y = -n.angle + Math.PI / 2;
+          m.userData.legL.rotation.x = Math.sin(n.phase) * 0.5;
+          m.userData.legR.rotation.x = -Math.sin(n.phase) * 0.5;
+        }
+
+        while (app.bulletMeshes.length > app.bullets.length) { const old = app.bulletMeshes.pop(); app.scene.remove(old); }
+        while (app.bulletMeshes.length < app.bullets.length) { const bm = new THREE.Mesh(app.bulletGeo, app.bulletMatFriendly); app.scene.add(bm); app.bulletMeshes.push(bm); }
+        app.bullets.forEach((b, idx) => {
+          const bm = app.bulletMeshes[idx];
+          bm.position.set(b.x * SCALE, 1.4, b.y * SCALE);
+          bm.material = b.hostile ? app.bulletMatHostile : app.bulletMatFriendly;
+        });
+
+        if (app.state.waypoint) {
+          app.waypointBeacon.visible = true;
+          app.waypointBeacon.position.set(app.state.waypoint.x * SCALE, 22, app.state.waypoint.y * SCALE);
+        } else app.waypointBeacon.visible = false;
+
+        const px = p.x * SCALE, pz = p.y * SCALE;
+        const sx = (Math.random() - 0.5) * app.shake * 0.04, sz = (Math.random() - 0.5) * app.shake * 0.04;
+        let tx, ty, tz, lx, ly, lz;
+        if (app.phase === 'menu') {
+          tx = 145 + Math.cos(t * 0.25) * 18; ty = 42; tz = 102 + Math.sin(t * 0.25) * 18;
+          lx = 145; ly = 4; lz = 102;
+        } else if (app.state.camMode === 'high') {
+          tx = px + sx; ty = 46 + vehAlt; tz = pz + 24 + sz; lx = px; ly = vehAlt * 0.5; lz = pz;
+        } else if (app.state.camMode === 'first') {
+          const eyeY = activeVeh ? 2.4 + vehAlt : 2.7 + playerY;
+          tx = px; ty = eyeY; tz = pz; lx = px + Math.cos(p.angle) * 14; ly = eyeY - 0.2; lz = pz + Math.sin(p.angle) * 14;
+        } else {
+          const dist = p.inVehicle !== null ? 18 : 13;
+          tx = px - Math.cos(p.angle) * dist + sx; ty = (p.inVehicle !== null ? 10 : 8.5) + vehAlt; tz = pz - Math.sin(p.angle) * dist + sz;
+          lx = px + Math.cos(p.angle) * 5; ly = 1.5 + vehAlt * 0.6; lz = pz + Math.sin(p.angle) * 5;
+        }
+        if (!app.camInitialized) { app.camPos = { x: tx, y: ty, z: tz }; app.camInitialized = true; }
+        const smooth = app.state.camMode === 'first' ? 0.65 : 0.16;
+        app.camPos.x += (tx - app.camPos.x) * smooth; app.camPos.y += (ty - app.camPos.y) * smooth; app.camPos.z += (tz - app.camPos.z) * smooth;
+        app.camera.position.set(app.camPos.x, app.camPos.y, app.camPos.z);
+        app.camera.lookAt(lx, ly, lz);
+
+        app.dirLight.position.set(px + 28, 48, pz + 24);
+        app.dirLight.target.position.set(px, 0, pz);
+        app.renderer.render(app.scene, app.camera);
+      }
+
+      function drawMinimap() {
+        const mw = app.miniCanvas.width, mh = app.miniCanvas.height, sx = mw / WORLD.w, sy = mh / WORLD.h;
+        miniCtx.fillStyle = '#080e1a'; miniCtx.fillRect(0, 0, mw, mh);
+        miniCtx.fillStyle = '#0c3b56'; miniCtx.fillRect(WATER_RECT.x * sx, WATER_RECT.y * sy, WATER_RECT.w * sx, WATER_RECT.h * sy);
+        miniCtx.fillStyle = '#14b8a6'; for (const b of PIER_BOARDS) miniCtx.fillRect(b.x * sx, b.y * sy, b.w * sx, b.h * sy);
+        for (const d of DISTRICTS) { miniCtx.fillStyle = d.color; miniCtx.beginPath(); miniCtx.arc(d.x * sx, d.y * sy, 4, 0, Math.PI * 2); miniCtx.fill(); }
+        if (app.state.waypoint) { miniCtx.strokeStyle = '#38bdf8'; miniCtx.beginPath(); miniCtx.moveTo(app.state.player.x * sx, app.state.player.y * sy); miniCtx.lineTo(app.state.waypoint.x * sx, app.state.waypoint.y * sy); miniCtx.stroke(); }
+        miniCtx.fillStyle = '#fff'; miniCtx.beginPath(); miniCtx.arc(app.state.player.x * sx, app.state.player.y * sy, 3.5, 0, Math.PI * 2); miniCtx.fill();
+      }
+
+      function renderHud() {
+        const activeVeh = sanitizeVehicleRef(), p = app.state.player;
+        const hp = Math.round(p.hp), hg = Math.round(p.hunger), en = Math.round(p.energy), money = Math.round(p.money);
+        const m = Math.floor(app.state.timeMinutes), clock = `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+        const dist = app.state.waypoint ? Math.round(Math.hypot(app.state.waypoint.x - p.x, app.state.waypoint.y - p.y) / 10) : null;
+        const near = nearDistrict(), distName = near ? near.name.toUpperCase() : 'BASILIKUM';
+        const ct = app.state.contracts, td = ct.active ? DISTRICTS.find(x => x.id === ct.targetDistrict) : null;
+        const le = app.state.liveEvent, ld = le.type ? DISTRICTS.find(x => x.id === le.targetDistrict) : null;
+        const statusLabel = getStatusLabel();
+        const vehKey = activeVeh ? `${activeVeh.id}:${Math.round(activeVeh.speedVal * 0.35)}:${Math.max(0, Math.round(activeVeh.hp))}` : 'none';
+        const hudKey = `${hp}|${hg}|${en}|${money}|${statusLabel}|${app.combo}|${p.wanted}|${clock}|${app.state.weather}|${app.state.eventName}|${dist}|${distName}|${app.state.camMode}|${app.state.career.active || app.state.mode}|${ct.active || ''}:${ct.progress}|${le.type || ''}:${Math.ceil(le.timer)}|${vehKey}`;
+        if (hudKey === app.lastHudKey) return;
+        app.lastHudKey = hudKey;
+
+        $('hudHp').textContent = hp; $('barHp').style.width = hp + '%';
+        $('hudHunger').textContent = hg; $('barHunger').style.width = hg + '%';
+        $('hudEnergy').textContent = en; $('barEnergy').style.width = en + '%';
+        $('hudMoney').textContent = money; $('hudStatusBadge').textContent = statusLabel;
+        $('hudCombo').textContent = app.combo > 1 ? `x${(1 + app.combo * 0.12).toFixed(2)}` : '';
+        $('hudStars').textContent = '★'.repeat(p.wanted) + '☆'.repeat(5 - p.wanted);
+        const cLine = $('hudContractLine');
+        if (ct.active) { cLine.textContent = `📦 ${ct.active} (${ct.progress}/3) → ${td?.name || 'GPS'}`; cLine.classList.remove('hidden'); } else cLine.classList.add('hidden');
+        const eLine = $('hudLiveEventLine');
+        if (le.type) { eLine.textContent = `${le.label} • ${Math.ceil(le.timer)}sn → ${ld?.name || 'GPS'} (+${le.reward} 🪙)`; eLine.classList.remove('hidden'); } else eLine.classList.add('hidden');
+        $('hudClock').textContent = clock; $('hudWeather').textContent = app.state.weather;
+        $('hudEvent').textContent = `Günün Olayı: ${app.state.eventName} • ${app.state.camMode.toUpperCase()}`;
+        $('hudGps').textContent = dist !== null ? `GPS: ${dist}m` : 'GPS: --';
+        if (app.state.waypoint) { const deg = (Math.atan2(app.state.waypoint.y - p.y, app.state.waypoint.x - p.x) * 180) / Math.PI; $('gpsArrow').style.display = 'inline-block'; $('gpsArrow').style.transform = `rotate(${deg}deg)`; } else $('gpsArrow').style.display = 'none';
+        $('hudDistrict').textContent = distName; $('hudCareerTag').textContent = (app.state.career.active || app.state.mode).toUpperCase();
+        $('vehHud').classList.toggle('hidden', !activeVeh);
+        if (activeVeh) { $('vehName').textContent = `${activeVeh.icon} ${activeVeh.name}`; $('vehSpeed').textContent = `${Math.round(activeVeh.speedVal * 0.35)} km/h`; $('barVehHp').style.width = `${Math.max(0, activeVeh.hp)}%`; }
+      }
+
+      function ensureMapBg(w, h) {
+        if (app.mapBgCanvas && app.mapBgCanvas.width === w && app.mapBgCanvas.height === h) return;
+        const c = document.createElement('canvas'); c.width = w; c.height = h;
+        const g = c.getContext('2d'), sx = w / WORLD.w, sy = h / WORLD.h;
+        g.fillStyle = '#090f1f'; g.fillRect(0, 0, w, h);
+        g.fillStyle = '#0b3650'; g.fillRect(WATER_RECT.x * sx, WATER_RECT.y * sy, WATER_RECT.w * sx, WATER_RECT.h * sy);
+        g.fillStyle = '#14b8a6'; for (const b of PIER_BOARDS) g.fillRect(b.x * sx, b.y * sy, b.w * sx, b.h * sy);
+        g.fillStyle = 'rgba(148,163,184,0.18)';
+        for (const b of app.buildings) g.fillRect(b.x * sx, b.y * sy, Math.max(2, b.w * sx), Math.max(2, b.h * sy));
+        for (const d of DISTRICTS) { g.fillStyle = d.color + '99'; g.beginPath(); g.arc(d.x * sx, d.y * sy, 13, 0, Math.PI * 2); g.fill(); }
+        app.mapBgCanvas = c;
+      }
+      function openMap() {
+        AudioSys.click(); $('mapOverlay').classList.remove('hidden');
+        const list = $('districtList'); list.replaceChildren();
+        DISTRICTS.forEach(d => {
+          const b = document.createElement('button'); b.className = 'btn btn-ghost card between'; b.style.width = '100%';
+          const s = document.createElement('span'); s.textContent = `${d.icon} ${d.name}`; const sm = document.createElement('small'); sm.style.color = 'var(--cyan)'; sm.textContent = 'GPS';
+          b.append(s, sm); b.onclick = () => { app.state.waypoint = { x: d.x, y: d.y, label: d.name }; drawFullMap(); toast(`GPS: ${d.name}`); };
+          list.appendChild(b);
+        });
+        drawFullMap();
+      }
+      function drawFullMap() {
+        const w = app.mapCanvas.width, h = app.mapCanvas.height, sx = w / WORLD.w, sy = h / WORLD.h;
+        ensureMapBg(w, h);
+        mapCtx.drawImage(app.mapBgCanvas, 0, 0);
+        if (app.state.waypoint) {
+          mapCtx.strokeStyle = '#38bdf8'; mapCtx.lineWidth = 2; mapCtx.beginPath();
+          mapCtx.moveTo(app.state.player.x * sx, app.state.player.y * sy);
+          mapCtx.lineTo(app.state.waypoint.x * sx, app.state.waypoint.y * sy); mapCtx.stroke();
+        }
+        mapCtx.fillStyle = '#f0ba52'; mapCtx.beginPath(); mapCtx.arc(app.state.player.x * sx, app.state.player.y * sy, 6.5, 0, Math.PI * 2); mapCtx.fill();
+      }
+
+      function openSys(tab = 'save') {
+        AudioSys.click(); $('sysOverlay').classList.remove('hidden');
+        document.querySelectorAll('.sys-tab').forEach(b => { b.className = `btn sys-tab ${b.dataset.tab === tab ? 'btn-primary' : 'btn-ghost'}`; b.onclick = () => openSys(b.dataset.tab); });
+        ['save', 'careers', 'upgrades', 'settings'].forEach(t => $('tab-' + t).classList.toggle('hidden', t !== tab));
+        renderSaveSlots(); renderCareers(); renderUpgrades(); syncSettings();
+      }
+
+      function disposeAll() {
+        cancelAnimationFrame(app.rafId);
+        clearTimeout(toast._t);
+        AudioSys.dispose();
+        app.listeners.forEach(fn => fn()); app.listeners.length = 0;
+        app.particleMeshes.forEach(pt => app.scene?.remove(pt.m)); app.particleMeshes.length = 0;
+        app.bulletMeshes.forEach(bm => app.scene?.remove(bm)); app.bulletMeshes.length = 0;
+        app.vehMeshes.clear(); app.vehMats.clear(); app.npcMeshes.clear(); app.partMatCache.clear(); app.gridTexCache.clear();
+        app.disposables.forEach(d => d.dispose?.()); app.disposables.clear();
+        app.renderer?.dispose();
+      }
+
+      function bindEvents() {
+        document.querySelectorAll('.close-modal').forEach(b => { b.onclick = closeAllModals; });
+        addListener(document, 'visibilitychange', () => { AudioSys.setBgMuted(document.hidden); if (document.hidden && app.phase === 'playing') saveSlot('auto', true); });
+        addListener(window, 'beforeunload', disposeAll);
+        addListener(app.canvas, 'webglcontextlost', e => { e.preventDefault(); cancelAnimationFrame(app.rafId); showFallback('WebGL bağlamı kesildi. Yeniden yükleyin.'); });
+        addListener($('btnRetry3D'), 'click', () => { initThree(); resize(); app.rafId = requestAnimationFrame(loop); });
+
+        addListener(window, 'keydown', e => {
+          app.keys[e.code] = true;
+          if (e.code === 'Escape') {
+            if (!$('wastedOverlay').classList.contains('hidden')) return;
+            if (hasOpenModal()) { e.preventDefault(); closeAllModals(); return; }
+            if (app.phase === 'playing') { e.preventDefault(); returnToMenu(); return; }
+          }
+          if (app.phase === 'menu' && !e.repeat && (e.code === 'Enter' || e.code === 'Space')) { e.preventDefault(); loadSlot('auto') || loadSlot('1') || seedEntities(); startPlay(); return; }
+          if (app.phase !== 'playing' || hasOpenModal() || e.repeat) return;
+          if (e.code === 'KeyE') interact();
+          if (e.code === 'KeyF') toggleVeh();
+          if (e.code === 'KeyQ') $('wheelOverlay').classList.toggle('hidden');
+          if (e.code === 'KeyV') cycleCam();
+          if (e.code === 'KeyM') openMap();
+          if (e.code === 'KeyJ') openContracts();
+          if (e.code === 'Space') { e.preventDefault(); attack(); }
+        });
+        addListener(window, 'keyup', e => { app.keys[e.code] = false; });
+
+        addListener(app.canvas, 'mousedown', e => {
+          if (e.button !== 0 || app.phase !== 'playing' || hasOpenModal()) return;
+          AudioSys.init();
+          if (app.state.player.inVehicle === null) attack();
+        });
+
+        addListener(app.mapCanvas, 'click', e => {
+          const r = app.mapCanvas.getBoundingClientRect();
+          const wx = ((e.clientX - r.left) / r.width) * WORLD.w, wy = ((e.clientY - r.top) / r.height) * WORLD.h;
+          const near = DISTRICTS.find(d => Math.hypot(d.x - wx, d.y - wy) < d.r);
+          app.state.waypoint = { x: wx, y: wy, label: near ? near.name : `GPS (${Math.round(wx / 10)}, ${Math.round(wy / 10)})` };
+          drawFullMap(); toast(`GPS: ${app.state.waypoint.label}`);
+        });
+
+        const base = $('leftJoy'), knob = $('leftKnob');
+        const moveJoy = (cx, cy) => {
+          const r = base.getBoundingClientRect(), max = r.width * 0.36;
+          let dx = cx - (r.left + r.width / 2), dy = cy - (r.top + r.height / 2), len = Math.hypot(dx, dy);
+          if (len > max) { dx = dx / len * max; dy = dy / len * max; }
+          app.joy.x = dx / max; app.joy.y = dy / max; knob.style.transform = `translate(${dx}px,${dy}px)`;
+        };
+        base.onpointerdown = e => { AudioSys.init(); app.joy.active = true; base.setPointerCapture(e.pointerId); moveJoy(e.clientX, e.clientY); };
+        base.onpointermove = e => { if (app.joy.active) moveJoy(e.clientX, e.clientY); };
+        const upJoy = () => { app.joy.active = false; app.joy.x = app.joy.y = 0; knob.style.transform = 'translate(0,0)'; };
+        base.onpointerup = base.onpointercancel = upJoy;
+
+        $('mgStop').onclick = () => { if (!app.mgActive || app.mgMode !== 'bar') return; app.mgActive = false; $('mgOverlay').classList.add('hidden'); app.mgCb?.(app.mgPos >= 42 && app.mgPos <= 60); };
+        $('mgCancel').onclick = () => { app.mgActive = false; $('mgOverlay').classList.add('hidden'); };
+        $('btnRespawn').onclick = () => { const p = app.state.player, exit = findSafeExit(420, 420, 0); p.x = exit.x; p.y = exit.y; p.hp = 100; p.energy = 100; p.hunger = Math.max(p.hunger, 50); app.flashTimer = 0; setDamageFlash(0); $('wastedOverlay').classList.add('hidden'); app.phase = 'playing'; toast('🏥 Hastanede uyandın!'); };
+        $('btnWastedMenu').onclick = returnToMenu;
+        $('btnDailyBonus').onclick = () => { AudioSys.init(); const today = new Date().toISOString().slice(0, 10); if (app.state.daily.lastClaimDay === today) return toast('Bugünkü bonus alındı'); app.state.daily.lastClaimDay = today; app.state.player.money += 150; AudioSys.coin(); saveSlot('auto', true); toast('🎁 +150 Günlük Muztoken!'); };
+        $('btnModeToggle').onclick = () => { app.state.mode = app.state.mode === 'story' ? 'freeroam' : 'story'; $('btnModeToggle').textContent = app.state.mode === 'freeroam' ? 'FREE ROAM' : 'STORY MODE'; saveSlot('auto', true); };
+        $('btnMute').onclick = () => { AudioSys.init(); $('btnMute').textContent = AudioSys.toggleMute() ? '🔇' : '🔊'; };
+        $('btnContinue').onclick = () => { loadSlot('auto') || loadSlot('1') || seedEntities(); startPlay(); };
+        $('btnSaveMenu').onclick = () => openSys('save');
+        $('btnNewStory').onclick = startIntro;
+        $('btnOpenSys').onclick = () => openSys('settings');
+        $('btnSkipIntro').onclick = startPlay;
+        $('btnMap').onclick = openMap; $('btnQuests').onclick = openContracts; $('btnWheel').onclick = () => $('wheelOverlay').classList.toggle('hidden');
+        $('btnCam').onclick = cycleCam; $('btnPause').onclick = returnToMenu;
+        $('touchVeh').onclick = toggleVeh; $('touchAct').onclick = interact; $('touchAtk').onclick = attack; $('touchSys').onclick = () => openSys('careers');
+        document.querySelectorAll('.wheel-opt').forEach(b => {
+          b.onclick = () => {
+            const eq = b.dataset.equip;
+            if (eq === 'food') { buyFood(20, 30, 12); return; }
+            if (eq === 'drink') { buyFood(25, 10, 18, 25); return; }
+            app.state.player.weapon = eq;
+            if (eq === 'clown') app.state.player.outfit = 'clown';
+            toast(`Aktif: ${eq.toUpperCase()}`); closeAllModals();
+          };
+        });
+        document.querySelectorAll('.outfit-opt').forEach(b => { b.onclick = () => { const o = b.dataset.outfit; app.state.player.outfit = o; if (o !== 'clown' && app.state.player.weapon === 'clown') app.state.player.weapon = 'fists'; toast(`Kostüm: ${o.toUpperCase()}`); closeAllModals(); }; });
+        document.querySelectorAll('[data-travel]').forEach(b => { b.onclick = () => { const d = DISTRICTS.find(x => x.id === b.dataset.travel); if (d) { app.state.player.x = d.x; app.state.player.y = d.y; checkLiveEventArrival(d); saveSlot('auto', true); closeAllModals(); toast(`✈️ ${d.name}`); } }; });
+        $('btnExportSave').onclick = () => { $('backupBox').value = JSON.stringify(app.state); toast('JSON hazırlandı'); };
+        $('btnImportSave').onclick = () => {
+          const raw = $('backupBox').value.trim();
+          if (!raw || raw.length > MAX_IMPORT_CHARS) return toast('JSON boş veya çok büyük');
+          try { app.state = migrateSave(JSON.parse(raw)); sanitizeVehicleRef(); applyLang(); syncSettings(); applyGraphicsSettings(); resize(); app.lastHudKey = ''; renderHud(); saveSlot('auto', true); toast('Yedek yüklendi'); } catch (_) { toast('Geçersiz JSON'); }
+        };
+        $('langSel').onchange = e => { app.state.lang = e.target.value; applyLang(); saveSlot('auto', true); };
+        $('resSel').onchange = e => { app.state.resolution = e.target.value; resize(); saveSlot('auto', true); };
+        $('sTex').oninput = e => { app.state.graphics.textures = +e.target.value; $('vTex').textContent = e.target.value + '%'; applyGraphicsSettings(); saveSlot('auto', true); };
+        $('sShd').oninput = e => { app.state.graphics.shadows = +e.target.value; $('vShd').textContent = e.target.value + '%'; applyGraphicsSettings(); saveSlot('auto', true); };
+        $('sRef').oninput = e => { app.state.graphics.reflections = +e.target.value; $('vRef').textContent = e.target.value + '%'; applyGraphicsSettings(); saveSlot('auto', true); };
+        document.querySelectorAll('.aud').forEach(sl => { sl.oninput = e => { const k = e.target.dataset.aud, v = +e.target.value; app.state.audio[k] = v; AudioSys.setVol(k, v / 100); $('vAud' + k[0].toUpperCase() + k.slice(1)).textContent = v + '%'; saveSlot('auto', true); }; });
+        $('btnFreeRoam').onclick = () => { app.state.mode = 'freeroam'; $('endingOverlay').classList.add('hidden'); startPlay(); };
+        $('btnEndMenu').onclick = returnToMenu;
+        addListener(window, 'resize', resize);
+      }
+
+      function resize() {
+        const stage = $('gameStage');
+        const w = stage.clientWidth || 1280, h = stage.clientHeight || 720;
+        const capDpr = Math.min(window.devicePixelRatio || 1, 2);
+        const scale = app.state.resolution === '2K' ? 1.25 : app.state.resolution === '720p' ? 0.85 : 1;
+        if (app.renderer && app.camera) {
+          app.renderer.setPixelRatio(Math.min(2, capDpr * scale));
+          app.renderer.setSize(w, h, false);
+          app.camera.aspect = w / h;
+          app.camera.updateProjectionMatrix();
+        }
+      }
+
+      initThree();
+      bindEvents();
+      seedEntities();
+      applyLang();
+      syncSettings();
+      resize();
+
+      let last = performance.now();
+      function loop(now) {
+        const dt = Math.min(0.05, (now - last) / 1000); last = now; const t = now / 1000;
+        if (app.phase === 'intro') {
+          app.introT += dt; $('introBar').style.width = Math.min(100, app.introT / 16 * 100) + '%';
+          const idx = Math.min(3, Math.floor(app.introT / 4));
+          if (idx !== app.lastIntroIdx) {
+            app.lastIntroIdx = idx;
+            $('introSceneLabel').textContent = `SCENE ${idx + 1} / 4`;
+            $('introTicker').classList.toggle('hidden', idx < 2);
+            const sc = [['Kırmızı halılar, flaşlar ve Mike Jackson Watkins.', 'Bella Morgan ve kumar borçları her şeyi yıktı.'], ['2 + 3 yıl cezaevi kapıları kapandı.', 'Basilikum seni bekliyor.'], ['Lisans iptal, sadece 200 Muztoken.', 'Kapılar açılıyor...'], ['Hoş geldin Basilikum!', 'Palyaço, Dükkan ya da ZER BAR.']][idx];
+            $('introCap').textContent = sc[0]; $('introSub').textContent = sc[1];
+          }
+          if (app.introT >= 16) startPlay();
+        } else if (app.phase === 'playing') {
+          updateSim(dt); drawMinimap(); renderHud();
+          if ((app.autoAcc += dt) > 25) { app.autoAcc = 0; saveSlot('auto', true); }
+        }
+        updateScene3D(t);
+        app.rafId = requestAnimationFrame(loop);
+      }
+      if (app.renderer) app.rafId = requestAnimationFrame(loop);
+    })();
+  </script>
+</body>
+</html>
